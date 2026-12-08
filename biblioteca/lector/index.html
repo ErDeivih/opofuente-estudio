@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Biblioteca Opofuente</title>
+<link rel="stylesheet" href="lector.css">
+</head>
+<body>
+<header class="barra">
+  <button id="menu" class="icono" aria-label="Mostrar temas">☰</button>
+  <strong class="marca">Biblioteca</strong>
+  <nav class="pestanas" role="tablist">
+    <button role="tab" data-vista="leer" aria-selected="true">Leer</button>
+    <button role="tab" data-vista="test">Test del tema</button>
+    <button role="tab" data-vista="examenes">Exámenes y supuestos</button>
+    <button role="tab" data-vista="recursos">Recursos</button>
+    <button role="tab" data-vista="bandeja">Bandeja</button>
+    <button role="tab" data-vista="estado">Estado</button>
+  </nav>
+  <a class="enlace-app" href="/app/estudio.html" target="_blank" rel="noopener">Academia ↗</a>
+</header>
+
+<div class="cuerpo">
+  <aside id="lateral" class="lateral">
+    <div class="programas" role="radiogroup" aria-label="Programa">
+      <button data-prog="tai-2026" aria-pressed="true">TAI 2026</button>
+      <button data-prog="cyl-soporte-2026" aria-pressed="false">Soporte CyL</button>
+    </div>
+    <input id="filtro" type="search" placeholder="Buscar tema…" aria-label="Buscar tema">
+    <div id="listaTemas" class="lista"></div>
+    <p class="pie" id="pieIndice"></p>
+  </aside>
+
+  <main class="principal">
+    <section id="cabeceraTema" class="cabecera-tema" hidden>
+      <div class="titulo-tema">
+        <span id="etiquetaTema" class="etiqueta"></span>
+        <h1 id="tituloTema"></h1>
+        <details><summary>Epígrafe oficial</summary><p id="epigrafeTema"></p></details>
+      </div>
+      <div class="acciones">
+        <a id="abrirRepaso" hidden>Prioridades de repaso</a>
+        <a id="abrirPdf" target="_blank" rel="noopener">Abrir PDF ↗</a>
+        <a id="bajarPdf" download>Descargar</a>
+      </div>
+    </section>
+
+    <section data-panel="leer" class="panel activo">
+      <div id="bienvenida" class="bienvenida">
+        <h2>Elige un tema</h2>
+        <p>Cada tema es un PDF hecho en LaTeX: portada con el epígrafe oficial, esquema, mapas mentales, resumen esencial,
+          desarrollo completo, test de práctica y preguntas del banco con su explicación.</p>
+        <p>En la pestaña <b>Test del tema</b> practicas las preguntas de ese tema con la explicación al momento, y en
+          <b>Bandeja</b> subes cualquier recurso nuevo para que entre en el temario.</p>
+      </div>
+      <iframe id="visor" title="Temario en PDF" hidden></iframe>
+    </section>
+
+    <section data-panel="test" class="panel">
+      <div id="test" class="test"><p class="vacio">Elige un tema para practicar sus preguntas.</p></div>
+    </section>
+
+    <section data-panel="examenes" class="panel">
+      <div id="examenes" class="test"></div>
+    </section>
+
+    <section data-panel="recursos" class="panel">
+      <div class="bandeja">
+        <div class="fila"><input id="buscaRecurso" type="search" placeholder="Buscar en todo el fondo por nombre…" aria-label="Buscar recurso" style="flex:1;padding:8px 10px;border:1px solid var(--borde);border-radius:8px;background:var(--fondo)"></div>
+        <p id="resumenRecursos" class="suave"></p>
+        <div id="listaRecursos"></div>
+      </div>
+    </section>
+
+    <section data-panel="bandeja" class="panel">
+      <div class="bandeja">
+        <div id="zona" class="zona" tabindex="0">
+          <p><b>Suelta aquí PDF, DOCX, Markdown, imágenes o ZIP</b></p>
+          <p class="suave">o <label class="boton-sec">elige ficheros<input id="ficheros" type="file" multiple hidden></label></p>
+          <p class="suave">Se guarda una copia en <code>biblioteca/bandeja</code>, se comprueba si ya estaba en el fondo y se propone a qué tema pertenece.</p>
+        </div>
+        <form id="formEnlace" class="tarjeta formulario-enlace" hidden>
+          <label for="urlRecurso"><b>Importar enlace</b></label>
+          <div class="fila">
+            <input id="urlRecurso" name="url" type="url" maxlength="2048" required placeholder="https://…">
+            <button class="boton" type="submit">Añadir enlace</button>
+          </div>
+          <p class="suave">Pega o arrastra un enlace público a un PDF o una página de texto.</p>
+        </form>
+        <p id="estadoEnlace" class="suave" role="status" hidden></p>
+        <p id="avisoApi" class="aviso" hidden>La bandeja necesita el servidor de la biblioteca. Ábrelo con <b>Abrir biblioteca.bat</b> (dirección <code>http://127.0.0.1:8766</code>).</p>
+        <div id="listaBandeja" class="lista-bandeja"></div>
+      </div>
+    </section>
+
+    <section data-panel="estado" class="panel">
+      <div id="estado" class="estado"></div>
+    </section>
+  </main>
+</div>
+
+<script src="indice.js"></script>
+<script src="recursos.js"></script>
+<script src="lector.js"></script>
+<script src="examenes.js"></script>
+</body>
+</html>

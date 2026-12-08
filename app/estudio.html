@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#232167">
+  <meta name="description" content="Entrena con preguntas de oposición, estudia la explicación y repasa lo aprendido.">
+  <title>Opofuente · Estudio</title>
+  <link rel="icon" href="./estudio-icon-192.png">
+  <link rel="manifest" href="./estudio.webmanifest">
+  <link rel="stylesheet" href="./estudio.css">
+  <script type="module" src="./estudio.mjs"></script>
+</head>
+<body>
+  <a href="#principal" class="skip">Ir al contenido</a>
+  <div class="layout">
+    <aside class="sidebar">
+      <a class="brand" href="./estudio.html" aria-label="Opofuente, inicio">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>Opofuente<small>TAI · C1 · Castilla y León</small></span>
+      </a>
+      <button id="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav">Menú</button>
+      <nav id="primary-nav" aria-label="Navegación principal" inert>
+        <button type="button" data-view="home" title="Inicio" aria-current="page"><span aria-hidden="true">⌂</span> Inicio</button>
+        <button type="button" data-view="study" title="Tests"><span aria-hidden="true">≡</span> Tests</button>
+        <button type="button" data-view="review" title="Repaso"><span aria-hidden="true">◷</span> Repaso</button>
+        <button type="button" data-view="exam" title="Simulacros"><span aria-hidden="true">◫</span> Simulacros</button>
+        <button type="button" data-view="agenda" title="Convocatorias"><span aria-hidden="true">▦</span> Convocatorias</button>
+        <button type="button" data-view="cases" title="Supuestos"><span aria-hidden="true">◇</span> Supuestos</button>
+        <button type="button" data-view="library" title="Temario"><span aria-hidden="true">▤</span> Temario</button>
+        <button type="button" data-view="priorities" title="Qué estudiar"><span aria-hidden="true">◎</span> Qué estudiar</button>
+        <button type="button" class="session-downloads" data-view="downloads" title="Descargas"><span aria-hidden="true">↓</span> Descargas</button>
+      </nav>
+      <div class="sidebar-footer">
+        <button type="button" data-view="progress" title="Mi progreso" disabled><span aria-hidden="true">↗</span> Mi progreso</button>
+        <a href="./index.html" id="legacy-link" hidden>Academia anterior</a>
+      </div>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <div id="breadcrumb">Panel de estudio</div>
+        <button id="offline" class="quiet" type="button" data-view="downloads" title="Descargas para estudiar sin conexión">Descargas</button>
+      </header>
+      <main id="principal" tabindex="-1">
+        <p role="status">Cargando el banco de estudio…</p>
+      </main>
+    </div>
+  </div>
+  <div id="notification" role="status" aria-live="polite"></div>
+  <noscript>Activa JavaScript para usar Opofuente.</noscript>
+  <script>
+    if (location.protocol === "file:") {
+      const main = document.getElementById("principal");
+      main.innerHTML = '<section class="panel"><h1>Opofuente</h1><p>Abre “Abrir academia.bat” para iniciar el servidor local de estudio.</p><a href="./index.html">Abrir la academia anterior</a></section>';
+    }
+  </script>
+</body>
+</html>

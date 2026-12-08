@@ -1,0 +1,891 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Academia TAI</title>
+<style>
+:root{--bg:#0d1014;--fg:#e9ecf1;--mut:#98a2b3;--card:#151a21;--card2:#1b2129;--line:#242c37;
+--acc:#5aa9ff;--acc2:#7ee2b8;--ok:#2f9e63;--bad:#d9534f;--rad:12px}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:50;background:#0a0d11;border-bottom:1px solid var(--line);
+padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.brand{font-weight:700;font-size:16px;letter-spacing:.2px}
+.brand b{color:var(--acc)}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{background:transparent;color:var(--mut);border:1px solid transparent;padding:7px 12px;
+border-radius:9px;cursor:pointer;font-size:14px;font-weight:500}
+nav button:hover{color:var(--fg);background:#ffffff0d}
+nav button.on{background:var(--acc);color:#06101d;font-weight:700}
+#q{margin-left:auto;background:#0a0d11;border:1px solid var(--line);color:var(--fg);
+padding:8px 12px;border-radius:9px;min-width:200px;font-size:14px}
+#q:focus{outline:none;border-color:var(--acc)}
+main{max-width:1180px;margin:0 auto;padding:22px 18px 80px}
+.wrap{display:grid;grid-template-columns:250px 1fr;gap:26px;align-items:start}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}.toc{display:none!important}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:18px 20px;margin-bottom:14px}
+.card.tight{padding:14px 16px}
+h2{font-size:20px;margin:0 0 12px}
+h3{font-size:17px;margin:22px 0 8px;color:#cfe3ff}
+h4{font-size:15.5px;margin:18px 0 6px;color:#bcd4ee;font-weight:650}
+p{margin:10px 0}
+article{font-size:17px;line-height:1.78;max-width:74ch}
+article p,article li{font-size:17px}
+ul,ol{margin:10px 0 10px 22px;padding:0}
+li{margin:5px 0}
+.toc{position:sticky;top:74px;background:var(--card);border:1px solid var(--line);border-radius:var(--rad);
+padding:14px;max-height:calc(100vh - 100px);overflow:auto;font-size:13.5px}
+.toc b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin-bottom:8px}
+.toc a{display:block;color:var(--mut);text-decoration:none;padding:4px 6px;border-radius:6px;line-height:1.35}
+.toc a:hover{background:#ffffff0d;color:var(--fg)}
+.toc a.sub{padding-left:16px;font-size:12.5px}
+.mut{color:var(--mut);font-size:13.5px}
+.chip{display:inline-block;background:var(--card2);border:1px solid var(--line);border-radius:999px;
+padding:5px 12px;font-size:13px;cursor:pointer;color:var(--fg);margin:0 6px 6px 0;user-select:none}
+.chip:hover{border-color:#3d4a5c}
+.chip.on{background:var(--acc);color:#06101d;border-color:var(--acc);font-weight:650}
+.btn{display:inline-block;background:var(--acc);color:#06101d;border:0;border-radius:9px;padding:10px 18px;
+font-size:15px;font-weight:650;cursor:pointer}
+.btn.ghost{background:var(--card2);color:var(--fg);border:1px solid var(--line)}
+.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.tcard{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:14px;cursor:pointer}
+.tcard:hover{border-color:var(--acc)}
+.tcard b{display:block;font-size:15px;margin-bottom:4px}
+.op{display:block;width:100%;text-align:left;background:var(--card2);border:1px solid var(--line);
+color:var(--fg);padding:12px 14px;border-radius:10px;margin:8px 0;cursor:pointer;font-size:15.5px;line-height:1.5}
+.op:hover:not(:disabled){border-color:#46586e}
+.op:disabled{cursor:default}
+.op.ok{background:#12351f;border-color:var(--ok)}
+.op.bad{background:#3a1410;border-color:var(--bad)}
+.op .let{font-weight:700;color:var(--acc);margin-right:8px}
+.exp{margin-top:14px;padding:14px;background:#0e1318;border-left:3px solid var(--acc);border-radius:8px;font-size:15px;line-height:1.65}
+.exp b{color:var(--acc2)}
+.badge{display:inline-block;font-size:11.5px;padding:2px 8px;border-radius:6px;background:#22303f;color:#a9c4de;
+vertical-align:middle;margin-left:6px;font-weight:600}
+.badge.of{background:#1d3a2a;color:#8fe0b0}
+.badge.pr{background:#3a3320;color:#e6c98a}
+.big{font-size:30px;font-weight:750;line-height:1.1}
+.stat{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.stat .l{color:var(--mut);font-size:12.5px;text-transform:uppercase;letter-spacing:.06em}
+.bar{height:7px;background:#0a0d11;border-radius:99px;overflow:hidden;margin-top:8px}
+.bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2))}
+.nota{background:#2a1f10;border:1px solid #6b5310;color:#ffe6a3;padding:11px 14px;border-radius:9px;font-size:14px;margin:12px 0}
+.tabla{width:100%;border-collapse:collapse;font-size:14.5px;margin:12px 0}
+.tabla td,.tabla th{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+.tabla th{color:var(--mut);font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.05em}
+code{background:#0a0d11;border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:.92em;
+font-family:ui-monospace,Consolas,monospace}
+mark{background:#3d3410;color:#ffe9a8;padding:0 2px;border-radius:3px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:15px;margin:10px 0}
+.kv b{color:var(--acc2);font-weight:650}
+.cuenta{font-variant-numeric:tabular-nums}
+footer{text-align:center;color:#5c6675;font-size:12px;padding:26px 0}
+.flash{min-height:120px}
+@media print{header,nav,#q,.btn,.chip,.toc{display:none!important}body{background:#fff;color:#000}main{max-width:100%;padding:0}.card{background:#fff;border:0;padding:0;margin:0 0 12px}article{max-width:100%;font-size:11pt;line-height:1.45}.exp{background:#f4f4f4;border-left:2px solid #888}}
+</style></head><body>
+<header>
+  <div class="brand">Academia <b>TAI</b></div>
+  <nav id="nav">
+    <button data-t="temario" class="on">Temario</button>
+    <button data-t="resumen">Resumen</button>
+    <button data-t="tests">Tests</button>
+    <button data-t="supuestos">Supuestos</button>
+    <button data-t="banco">Banco</button>
+    <button data-t="repaso">Repaso</button>
+    <button data-t="progreso">Progreso</button>
+  </nav>
+  <input id="q" placeholder="Buscar en todo…" autocomplete="off">
+</header>
+<main id="vista"></main>
+<footer id="pie"></footer>
+
+<script src="../datos/catalogo.js"></script>
+<script src="../datos/preguntas.js"></script>
+<script src="../datos/supuestos.js"></script>
+<script src="../datos/cortas.js"></script>
+<script src="../datos/resumenes2.js"></script>
+<script src="../datos/anki.js"></script>
+<script src="../datos/banco.js"></script>
+<script src="../datos/ampliaciones.js"></script>
+<script src="../datos/materias.js"></script>
+<script src="../datos/anclas.js"></script>
+<script src="../datos/explicaciones_banco.js"></script>
+<script>
+"use strict";
+var CAT = window.CATALOGO || {bloques:[]};
+var PREG = window.PREGUNTAS || [];
+var SUP = window.SUPUESTOS || [];
+var CORT = window.CORTAS || [];
+var RES = window.RESUMENES || {};
+var ANKI = window.ANKI || [];
+var TEMAS = window.TEMAS || {};
+var AMP = window.AMPLIACIONES || {};
+var MAT = window.MATERIAS || [];
+var LS = "academia.v2";
+var P = JSON.parse(localStorage.getItem(LS) || '{"resp":{},"visto":{},"carta":{},"examen":[]}');
+P.resp = P.resp || {}; P.visto = P.visto || {}; P.carta = P.carta || {}; P.examen = P.examen || [];
+P.rev = P.rev || {};
+function guardar(){ try{ localStorage.setItem(LS, JSON.stringify(P)); }catch(e){} }
+
+var V = document.getElementById("vista");
+var S = {tab:"temario", bloque:"b4", tema:null, res:null, test:null, i:0, aciertos:0, fallos:0,
+         respuestas:[], sup:null, mazo:null, carta:0, filtro:"", busqueda:"", tab2:"temario"};
+
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+function slug(s){return String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+  .replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,50);}
+function barajar(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));
+  var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function bloques(){return CAT.bloques||[];}
+function nombreBloque(id){var b=bloques().filter(function(x){return x.id===id;})[0];return b?b.nombre:id;}
+function temaInfo(id){
+  var bs=bloques();
+  for(var i=0;i<bs.length;i++){var ts=bs[i].temas||[];
+    for(var j=0;j<ts.length;j++){if(ts[j].id===id)return {tema:ts[j],bloque:bs[i]};}}
+  return null;}
+function temasDe(bid){var b=bloques().filter(function(x){return x.id===bid;})[0];return b?b.temas:[];}
+function fmt(n){return (n||0).toLocaleString("es-ES");}
+function temaTitulo(id){var i=temaInfo(id);if(i)return i.tema.titulo;return id==="b1"?"Parte general":"";}
+
+function escRe(s){
+  var meta=".*+?^$()[]{}|/";
+  var res="";
+  for(var i=0;i<s.length;i++){
+    var c=s.charAt(i);
+    if(meta.indexOf(c)>=0)res+=String.fromCharCode(92);
+    res+=c;
+  }
+  return res;
+}
+function inline(s){
+  s=esc(s);
+  var partes=s.split("**");
+  if(partes.length>1){
+    var r1="";
+    for(var i=0;i<partes.length;i++){ r1 += (i%2===1) ? "<b>"+partes[i]+"</b>" : partes[i]; }
+    s=r1;
+  }
+  var trozos=s.split("`");
+  if(trozos.length>1){
+    var r2="";
+    for(var j=0;j<trozos.length;j++){ r2 += (j%2===1) ? "<code>"+trozos[j]+"</code>" : trozos[j]; }
+    s=r2;
+  }
+  return s;
+}
+function md(txt){
+  var L=String(txt||"").split(String.fromCharCode(10));
+  var out=[], lista=false, tabla=false, toc=[];
+  function cerrar(){ if(lista){out.push("</ul>");lista=false;} if(tabla){out.push("</table>");tabla=false;} }
+  function limpiaFin(l){ return l.replace(/ +$/,""); }
+  function esFila(l){ return l.charAt(0)==="|"; }
+  function esSep(l){
+    for(var k=1;k<l.length;k++){ var c=l.charAt(k); if(c!=="|"&&c!=="-"&&c!==":"&&c!==" "){ return false; } }
+    return true;
+  }
+  for(var i=0;i<L.length;i++){
+    var l=limpiaFin(L[i]).split(String.fromCharCode(9)).join(" ");
+    if(esFila(l)){
+      if(!tabla){ out.push('<table class="tabla">'); tabla=true; }
+      if(esSep(l))continue;
+      var celdas=l.split("|"), fila="";
+      for(var k=1;k<celdas.length-1;k++){ fila+="<td>"+inline(celdas[k].trim())+"</td>"; }
+      out.push("<tr>"+fila+"</tr>"); continue;
+    } else if(tabla){ out.push("</table>"); tabla=false; }
+    var nivel=0;
+    while(l.charAt(nivel)==="#")nivel++;
+    if(nivel>=1&&nivel<=6&&l.charAt(nivel)===" "){
+      if(lista){ out.push("</ul>"); lista=false; }
+      var t=l.slice(nivel+1);
+      var id="h-"+slug(t)+"-"+i;
+      var n=Math.min(5,Math.max(3,nivel));
+      toc.push({id:id, texto:t, nivel:n});
+      out.push('<h'+n+' id="'+id+'">'+inline(t)+'</h'+n+'>'); continue;
+    }
+    var tr=l.replace(/^ +/,"");
+    if((tr.charAt(0)==="-"||tr.charAt(0)==="*")&&tr.charAt(1)===" "){
+      if(!lista){ out.push("<ul>"); lista=true; }
+      out.push("<li>"+inline(tr.slice(2))+"</li>"); continue;
+    } else if(lista){ out.push("</ul>"); lista=false; }
+    if(tr.charAt(0)===">"){
+      out.push('<div class="exp">'+inline(tr.slice(1).replace(/^ +/,""))+'</div>'); continue;
+    }
+    if(!l.trim()){ out.push(""); continue; }
+    out.push("<p>"+inline(l)+"</p>");
+  }
+  cerrar();
+  return {html:out.join(String.fromCharCode(10)), toc:toc};
+}
+function marcar(html, f){
+  if(!f||f.length<2)return html;
+  var re=new RegExp("("+escRe(f)+")","gi");
+  return html.replace(/(>[^<]+<)/g,function(m){return m.replace(re,"<mark>$1</mark>");});
+}
+function cargarTema(id){
+  return new Promise(function(res){
+    var W=window.TEMAS||{};
+    if(W[id])return res(W[id]);
+    var s=document.createElement("script");
+    s.src="../datos/temario/"+id+".js";
+    s.onload=function(){res((window.TEMAS||{})[id]||null);};
+    s.onerror=function(){res(null);};
+    document.head.appendChild(s);
+  });
+}
+function cargarTodos(){
+  var ids=[];bloques().forEach(function(b){(b.temas||[]).forEach(function(t){ids.push(t.id);});});
+  var falta=ids.filter(function(i){return !((window.TEMAS||{})[i]);});
+  return Promise.all(falta.map(cargarTema));
+}
+
+document.querySelectorAll("#nav button").forEach(function(b){
+  b.onclick=function(){S.tab=b.dataset.t;S.test=null;S.sup=null;S.tema=null;pintar();window.scrollTo(0,0);};
+});
+var tmr=null;
+document.getElementById("q").oninput=function(e){
+  var v=e.target.value.trim();
+  clearTimeout(tmr);
+  tmr=setTimeout(function(){
+    S.busqueda=v;
+    if(v.length>=2){ if(S.tab!=="buscar")S.tab2=S.tab; S.tab="buscar"; }
+    else if(S.tab==="buscar") S.tab=S.tab2||"temario";
+    pintar();
+  },250);
+};
+
+function pintar(){
+  document.querySelectorAll("#nav button").forEach(function(b){b.classList.toggle("on",b.dataset.t===S.tab);});
+  if(S.tab==="temario")vTemario();
+  else if(S.tab==="resumen")vResumen();
+  else if(S.tab==="tests")vTests();
+  else if(S.tab==="supuestos")vSupuestos();
+  else if(S.tab==="repaso")vRepaso();
+  else if(S.tab==="banco")vBanco();
+  else if(S.tab==="buscar")vBuscar();
+  else vProgreso();
+  document.getElementById("pie").textContent = "Academia TAI · "+fmt(PREG.length)+" preguntas · "+
+    fmt(SUP.length)+" supuestos · "+fmt(CORT.length+ANKI.length)+" tarjetas · "+
+    bloques().reduce(function(a,b){return a+(b.temas||[]).length;},0)+" temas";
+}
+
+function chipsBloque(){
+  var h='<div style="margin-bottom:10px">';
+  bloques().forEach(function(b){
+    var corto=b.nombre.split("·");
+    var et=(corto[0]||"").trim()+" · "+(corto[1]||"").trim();
+    if(et.length>30)et=et.slice(0,29).trim()+"…";
+    h+='<span class="chip'+(S.bloque===b.id?" on":"")+'" data-bloque="'+b.id+'">'+esc(et)+'</span>';
+  });
+  return h+'</div>';
+}
+function engancharBloques(){
+  V.querySelectorAll("[data-bloque]").forEach(function(c){
+    c.onclick=function(){S.bloque=c.dataset.bloque;S.tema=null;S.filtro="";S.res=null;pintar();};});
+}
+
+function ampHtml(clave, lista){
+  var h="";
+  lista.forEach(function(a,i){
+    h+='<details class="card" data-amp="'+clave+':'+i+'"><summary style="cursor:pointer;font-weight:650;color:var(--acc2)">'+
+       esc(a.titulo)+'</summary><div class="amp-body mut" style="padding:14px 2px">Pulsa para cargar el material…</div></details>';
+  });
+  return h;
+}
+function engancharAmp(){
+  V.querySelectorAll("[data-amp]").forEach(function(d){
+    d.addEventListener("toggle", function(){
+      if(!d.open)return;
+      var body=d.querySelector(".amp-body");
+      if(!body||body.getAttribute("data-cargado"))return;
+      var parts=d.dataset.amp.split(":");
+      var lista=AMP[parts[0]]||[];
+      var a=lista[+parts[1]];
+      if(!a)return;
+      body.innerHTML=md(a.md).html;
+      body.setAttribute("data-cargado","1");
+    });
+  });
+}
+function vTemario(){
+  var b=bloques().filter(function(x){return x.id===S.bloque;})[0];
+  if(!b){V.innerHTML='<div class="card">Sin datos. Ejecuta herramientas/construir_todo.py</div>';return;}
+  if(!b.temas.length){
+    var nq=PREG.filter(function(p){return p.b===b.id&&p.c>=0;}).length;
+    V.innerHTML='<div class="card tight">'+chipsBloque()+'</div>'+
+      '<div class="card"><h2>'+esc(b.nombre)+'</h2><p class="mut">De este bloque no hay temario en PDF, '+
+      'pero si sus preguntas de examen con respuesta oficial.</p>'+
+      '<div class="row" style="margin-top:14px"><div class="stat"><div class="l">Preguntas disponibles</div>'+
+      '<div class="big">'+nq+'</div></div><button class="btn" id="irTests">Hacer test del bloque</button></div></div>'+
+      ampHtml(b.id, AMP[b.id]||[]);
+    engancharBloques();
+    engancharAmp();
+    var t=document.getElementById("irTests");
+    if(t)t.onclick=function(){S.tab="tests";S.filtro="";S.test=null;pintar();};
+    return;
+  }
+  if(!S.tema){
+    var h='<div class="card tight">'+chipsBloque()+
+      '<p class="mut" style="margin:8px 0 0">'+esc(b.nombre)+' · '+b.temas.length+' temas · '+
+      fmt(b.temas.reduce(function(a,t){return a+t.chars;},0))+' caracteres de temario limpio.</p></div><div class="grid">';
+    b.temas.forEach(function(t){
+      h+='<div class="tcard" data-tema="'+t.id+'"><b>'+esc(t.titulo)+(P.visto[t.id]?" ✓":"")+'</b>'+
+         '<span class="mut">Tema '+t.orden+' · '+fmt(Math.round(t.chars/1000))+'k</span></div>';
+    });
+    var ampBloque=ampHtml(b.id, AMP[b.id]||[]);
+    V.innerHTML=h+'</div>'+ampBloque;
+    V.querySelectorAll("[data-tema]").forEach(function(c){c.onclick=function(){S.tema=c.dataset.tema;pintar();window.scrollTo(0,0);};});
+    engancharBloques();
+    return;
+  }
+  V.innerHTML='<div class="card">Cargando temario…</div>';
+  cargarTema(S.tema).then(function(t){
+    if(!t){V.innerHTML='<div class="card">No se pudo cargar '+esc(S.tema)+'</div>';return;}
+    var r=md(t.md);
+    var toc='<div class="toc"><b>Índice del tema</b>';
+    function valeToc(x){
+      if(x.texto.length>78)return false;
+      var letras=x.texto.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g,"");
+      if(letras.length>3){
+        var up=letras.replace(/[^A-ZÁÉÍÓÚÜÑ]/g,"").length;
+        if(up/letras.length>0.8 && x.nivel>=4)return false;
+      }
+      if(x.texto.indexOf(" / ")>0 && x.texto.length>45)return false;
+      return true;
+    }
+    r.toc.filter(valeToc).forEach(function(x){toc+='<a class="'+(x.nivel>=4?"sub":"")+'" href="#'+x.id+'">'+esc(x.texto)+'</a>';});
+    toc+='</div>';
+    var cab='<div class="card tight"><div class="row" style="justify-content:space-between">'+
+      '<div><span class="mut">'+esc(nombreBloque(t.bloque))+'</span><h2 style="margin:4px 0 0">'+esc(t.titulo)+'</h2></div>'+
+      '<div class="row"><button class="btn ghost" id="volver">← Temas</button>'+
+      '<button class="btn ghost" id="imprimir">Imprimir</button>'+
+      '<button class="btn" id="testTema">Test del tema</button></div></div></div>';
+    var ampl=ampHtml(S.tema, AMP[S.tema]||[]);
+    if(ampl)ampl='<div style="margin-top:6px"><div class="mut" style="padding:4px 2px 8px">Material complementario del tema</div>'+ampl+'</div>';
+    V.innerHTML=cab+'<div class="wrap">'+toc+'<div><article class="card">'+marcar(r.html,S.filtro)+'</article>'+ampl+'</div></div>';
+    document.getElementById("volver").onclick=function(){S.tema=null;S.filtro="";pintar();};
+    engancharAmp();
+    document.getElementById("imprimir").onclick=function(){window.print();};
+    document.getElementById("testTema").onclick=function(){
+      S.bloque=t.bloque;S.tab="tests";S.filtro=S.tema;S.test=null;pintar();window.scrollTo(0,0);};
+    if(!P.visto[S.tema]){P.visto[S.tema]=Date.now();guardar();}
+  });
+}
+
+function vResumen(){
+  var b=bloques().filter(function(x){return x.id===S.bloque;})[0];
+  var h='<div class="card tight">'+chipsBloque()+
+    '<p class="mut" style="margin:8px 0 0">Resumen, esquema, datos clave, definiciones y trampas de cada tema.</p></div>';
+  var ids=(b?b.temas:[]).map(function(t){return t.id;}).filter(function(i){return RES[i];});
+  if(!ids.length&&b&&b.id==="b1"){ids=Object.keys(RES).filter(function(k){return k.indexOf("b1-m")===0;});}
+  if(!ids.length){V.innerHTML=h+'<div class="card">Aún no hay resúmenes de este bloque.</div>';engancharBloques();return;}
+  if(!S.res){
+    V.innerHTML=h+'<div class="grid">'+ids.map(function(i){
+      var t=temaInfo(i),r=RES[i];
+      return '<div class="tcard" data-res="'+i+'"><b>'+esc(t?t.tema.titulo:(r.titulo||i))+'</b><span class="mut">'+
+        fmt((r.resumen||"").length)+' car. · '+((r.clave||[]).length)+' claves</span></div>';
+    }).join("")+'</div>';
+    V.querySelectorAll("[data-res]").forEach(function(c){c.onclick=function(){S.res=c.dataset.res;pintar();window.scrollTo(0,0);};});
+    engancharBloques();
+    return;
+  }
+  var r=RES[S.res], t=temaInfo(S.res);
+  var s='<div class="card"><div class="row" style="justify-content:space-between">'+
+    '<h2 style="margin:0">'+esc(t?t.tema.titulo:(r.titulo||S.res))+'</h2>'+
+    '<div class="row"><button class="btn ghost" id="imprimirR">Imprimir</button>'+
+    '<button class="btn ghost" id="cerrarRes">← Resúmenes</button></div></div>';
+  s+='<h3>Resumen</h3><article>'+md(r.resumen||"").html+'</article>';
+  s+='<h3>Esquema</h3><article>'+md(r.esquema||"").html+'</article>';
+  if((r.clave||[]).length){s+='<h3>Datos que más se preguntan</h3><ul>'+
+    r.clave.map(function(x){return "<li>"+inline(x)+"</li>";}).join("")+'</ul>';}
+  if((r.definiciones||[]).length){s+='<h3>Definiciones</h3><div class="kv">'+
+    r.definiciones.map(function(d){return "<b>"+inline(d.t)+"</b><span>"+inline(d.d)+"</span>";}).join("")+'</div>';}
+  if((r.trampas||[]).length){s+='<h3>Trampas del examen</h3><ul>'+
+    r.trampas.map(function(x){return "<li>"+inline(x)+"</li>";}).join("")+'</ul>';}
+  s+='<div class="row" style="margin-top:18px"><button class="btn" id="testRes">Test del tema</button></div></div>';
+  V.innerHTML=h+s;
+  document.getElementById("cerrarRes").onclick=function(){S.res=null;pintar();};
+  document.getElementById("imprimirR").onclick=function(){window.print();};
+  document.getElementById("testRes").onclick=function(){
+    S.tab="tests";S.test=null;
+    if(S.res.indexOf("b1-m")===0){S.bloque="b1";S.mat=+S.res.replace("b1-m","");S.filtro="";}
+    else{S.filtro=S.res;}
+    pintar();};
+  engancharBloques();
+}
+
+function vTests(){
+  var h='<div class="card"><h2>Tests</h2>'+
+    '<div class="mut" style="margin-bottom:8px">Solo entran preguntas con respuesta conocida. Atajos: 1-4 para responder, Intro para siguiente.</div>';
+  h+=chipsBloque();
+  h+='<div style="margin:6px 0 14px">'+
+    '<span class="chip'+(S.filtro===""?" on":"")+'" data-filtro="">Todo el bloque</span>';
+  if(S.bloque==="b1"&&MAT.length){
+    h+='<div style="margin:2px 0 8px">'+
+       '<span class="chip'+(S.mat==null?" on":"")+'" data-mat="">Todas las materias</span>';
+    MAT.forEach(function(m,i){
+      var n=PREG.filter(function(p){return p.b==="b1"&&p.m===i&&p.c>=0;}).length;
+      if(n){
+        var em=m.length>24?m.slice(0,23)+"…":m;
+        h+='<span class="chip'+(S.mat===i?" on":"")+'" data-mat="'+i+'">'+esc(em)+' ('+n+')</span>';
+      }
+    });
+    h+='</div>';
+  }
+  temasDe(S.bloque).forEach(function(t){
+    var n=PREG.filter(function(p){return p.t===t.id&&p.c>=0;}).length;
+    if(n)h+='<span class="chip'+(S.filtro===t.id?" on":"")+'" data-filtro="'+t.id+'">'+esc(t.titulo)+' ('+n+')</span>';
+  });
+  h+='</div>';
+  var fuentes={};
+  PREG.forEach(function(p){
+    if(!p.f||p.f.indexOf("web:")!==0||p.c<0)return;
+    if(p.b&&p.b!==S.bloque)return;
+    fuentes[p.f]=(fuentes[p.f]||0)+1;
+  });
+  var listaF=Object.keys(fuentes).sort(function(x,y){return fuentes[y]-fuentes[x];}).slice(0,10);
+  if(listaF.length){
+    h+='<div style="margin:6px 0 10px"><div class="mut" style="margin-bottom:4px">Exámenes completos de otras convocatorias</div>';
+    listaF.forEach(function(f){
+      h+='<span class="chip" data-examen="'+esc(f)+'">'+esc(f.replace("web:","").replace(/_/g," "))+' ('+fuentes[f]+')</span>';
+    });
+    h+='</div>';
+  }
+  var disp=PREG.filter(function(p){return p.c>=0&&(S.filtro?p.t===S.filtro:(p.b===S.bloque&&(S.mat==null||p.m===S.mat)));});
+  h+='<div class="row"><button class="btn" id="empezar"'+(disp.length?"":" disabled")+'>Empezar · '+disp.length+' preguntas</button>'+
+    '<button class="btn ghost" id="empezar20"'+(disp.length?"":" disabled")+'>Ronda de 20</button>'+
+    '<button class="btn ghost" id="examen"'+(disp.length>=40?"":" disabled")+'>Modo examen (80 · 60 min)</button></div></div>';
+  if(S.test)h+=pintaTest();
+  V.innerHTML=h;
+  V.querySelectorAll("[data-filtro]").forEach(function(c){c.onclick=function(){S.filtro=c.dataset.filtro;S.test=null;pintar();};});
+  V.querySelectorAll("[data-mat]").forEach(function(c){c.onclick=function(){S.mat=c.dataset.mat===""?null:+c.dataset.mat;S.test=null;S.filtro="";pintar();};});
+  V.querySelectorAll("[data-examen]").forEach(function(b){b.onclick=function(){
+    var lista=PREG.filter(function(p){return p.f===b.dataset.examen&&p.c>=0;});
+    if(!lista.length)return;
+    S.examen=false;S.filtro="";S.test=lista;S.i=0;S.aciertos=0;S.fallos=0;S.respuestas=[];
+    S.t0=Date.now();pintar();window.scrollTo(0,0);};});
+  engancharBloques();
+  var e1=document.getElementById("empezar");if(e1)e1.onclick=function(){empezar(disp.length);};
+  var e2=document.getElementById("empezar20");if(e2)e2.onclick=function(){empezar(Math.min(20,disp.length));};
+  var e3=document.getElementById("examen");
+  if(e3)e3.onclick=function(){
+    var lista=barajar(disp).slice(0,80);
+    S.examen=true;S.test=lista;S.i=0;S.aciertos=0;S.fallos=0;S.respuestas=[];
+    S.t0=Date.now();S.limite=Date.now()+60*60*1000;S.agotado=false;
+    setTimeout(function(){if(S.examen&&Date.now()>=S.limite){S.i=S.test.length;S.examen=false;S.agotado=true;pintar();}},60*60*1000+300);
+    pintar();window.scrollTo(0,0);};
+  engancharOpciones();
+}
+function empezar(n){
+  var disp=PREG.filter(function(p){return p.c>=0&&(S.filtro?p.t===S.filtro:(p.b===S.bloque&&(S.mat==null||p.m===S.mat)));});
+  if(disp.length>n)disp=barajar(disp).slice(0,n);
+  S.test=barajar(disp);S.i=0;S.aciertos=0;S.fallos=0;S.respuestas=[];
+  pintar();
+}
+function pintaTest(){
+  if(S.examen&&S.limite&&Date.now()>S.limite){S.i=S.test.length;S.examen=false;S.agotado=true;}
+  var p=S.test[S.i];
+  if(!p){
+    var pct=S.test.length?Math.round(100*S.aciertos/S.test.length):0;
+    var fallos=S.respuestas.filter(function(r){return !r.ok;});
+    var h='<div class="card"><h2>Test terminado</h2>'+(S.agotado?'<div class="mut" style="color:#e6c98a">Se acabó el tiempo: se corrige lo contestado.</div>':'')+(S.t0?'<div class="mut">Tiempo: '+Math.round((Date.now()-S.t0)/60000)+' min</div>':'')+'<div class="row" style="gap:26px;margin:14px 0">'+
+      '<div class="stat"><div class="l">Aciertos</div><div class="big">'+S.aciertos+'/'+S.test.length+'</div></div>'+
+      '<div class="stat"><div class="l">Porcentaje</div><div class="big">'+pct+'%</div>'+
+      '<div class="bar"><i style="width:'+pct+'%"></i></div></div></div>';
+    if(fallos.length){
+      h+='<h3>Para repasar ('+fallos.length+')</h3>';
+      fallos.forEach(function(f){
+        h+='<div style="padding:10px 0;border-bottom:1px solid var(--line)"><b>'+esc(f.p.e)+'</b>'+
+          '<div class="mut" style="margin:4px 0">Correcta: '+esc(f.p.o[f.p.c])+'</div>'+
+          (f.p.x?'<div class="exp">'+esc(f.p.x)+'</div>':'')+'</div>';
+      });
+    }
+    return h+'<div class="row" style="margin-top:16px"><button class="btn" id="otra">Otro test</button></div></div>';
+  }
+  var h='<div class="card"><div class="row" style="justify-content:space-between">'+
+    '<span class="mut">Pregunta '+(S.i+1)+' de '+S.test.length+
+    (S.examen?' · quedan '+Math.max(0,Math.ceil((S.limite-Date.now())/60000))+' min':'')+'</span>'+
+    '<span class="mut">'+(p.m!==undefined&&MAT[p.m]?esc(MAT[p.m])+" · ":"")+esc(temaTitulo(p.t))+' · '+esc(p.f)+(p.y?" · "+p.y:"")+'</span></div>'+
+    '<h2 style="font-size:17.5px;margin-top:10px">'+esc(p.e)+'</h2>';
+  p.o.forEach(function(o,k){
+    h+='<button class="op" data-op="'+k+'"><span class="let">'+String.fromCharCode(97+k)+')</span>'+esc(o)+'</button>';
+  });
+  return h+'<div id="retro"></div></div>';
+}
+function engancharOpciones(){
+  var ops=V.querySelectorAll("[data-op]");
+  if(!ops.length)return;
+  var otro=document.getElementById("otra");
+  if(otro)otro.onclick=function(){S.test=null;pintar();};
+  ops.forEach(function(b){
+    b.onclick=function(){
+      var p=S.test&&S.test[S.i];if(!p)return;
+      var k=parseInt(b.dataset.op,10);
+      V.querySelectorAll("[data-op]").forEach(function(x){x.disabled=true;});
+      var ok=(k===p.c);
+      if(S.examen){
+        P.resp[p.id]=(ok?1:0);guardar();
+        S.respuestas.push({p:p,ok:ok});
+        S.aciertos+=(ok?1:0);S.fallos+=(ok?0:1);
+        S.i++;if(S.i>=S.test.length){S.examen=false;}
+        pintar();return;
+      }
+      if(ok){b.classList.add("ok");S.aciertos++;}else{b.classList.add("bad");S.fallos++;ops[p.c].classList.add("ok");}
+      P.resp[p.id]=(ok?1:0);guardar();
+      S.respuestas.push({p:p,ok:ok});
+      var txt='<div class="exp"><b>Correcta: '+String.fromCharCode(97+p.c)+') '+esc(p.o[p.c])+'</b>'+(p.d?'<span class="badge pr">clave en duda</span>':'')+
+        '<span class="badge '+(p.cl==="oficial"?"of":"pr")+'">'+(p.cl==="oficial"?"clave oficial":"respuesta propuesta")+'</span>'+
+        (p.x?'<br><br>'+esc(p.x):'<br><br><i>Explicación pendiente de generar.</i>')+
+        '</div><div class="row" style="margin-top:12px"><button class="btn" id="sig">Siguiente →</button></div>';
+      document.getElementById("retro").innerHTML=txt;
+      document.getElementById("sig").onclick=function(){S.i++;pintar();};
+      document.getElementById("sig").focus();
+    };
+  });
+}
+document.addEventListener("keydown",function(e){
+  if(S.tab==="repaso"&&S.mazo){
+    var ver=document.getElementById("ver"),si=document.getElementById("si"),no=document.getElementById("no");
+    if(e.key===" "&&ver){e.preventDefault();ver.click();}
+    if(e.key==="1"&&no)no.click();
+    if(e.key==="2"&&si)si.click();
+    return;
+  }
+  if(S.tab!=="tests"||!S.test)return;
+  if(e.key>="1"&&e.key<="4"){
+    var ops=V.querySelectorAll("[data-op]");
+    if(ops.length&&!ops[0].disabled&&ops[+e.key-1])ops[+e.key-1].click();
+  }
+  if(e.key==="Enter"){var s=document.getElementById("sig");if(s)s.click();}
+});
+
+function vSupuestos(){
+  if(S.sup){
+    var s=SUP.filter(function(x){return x.id===S.sup;})[0];
+    if(!s){S.sup=null;pintar();return;}
+    var h='<div class="card"><div class="row" style="justify-content:space-between">'+
+      '<h2 style="margin:0">'+esc(s.titulo)+'</h2><button class="btn ghost" id="volverSup">← Supuestos</button></div>'+
+      '<div style="margin-top:12px">'+md(s.intro||"").html+'</div></div>';
+    (s.preguntas||[]).forEach(function(p,k){
+      h+='<div class="card tight"><div class="mut">Pregunta '+(k+1)+'</div><b style="font-size:15.5px">'+esc(p.e)+'</b>';
+      p.o.forEach(function(o,j){
+        h+='<div class="op" data-supop="'+k+'-'+j+'"><span class="let">'+String.fromCharCode(97+j)+')</span>'+esc(o)+'</div>';});
+      h+='<div id="supretro-'+k+'"></div></div>';
+    });
+    V.innerHTML=h;
+    document.getElementById("volverSup").onclick=function(){S.sup=null;pintar();};
+    V.querySelectorAll("[data-supop]").forEach(function(el){
+      el.onclick=function(){
+        var parts=el.dataset.supop.split("-"),k=+parts[0],j=+parts[1];
+        var p=s.preguntas[k];
+        var cont=V.querySelectorAll('[data-supop^="'+k+'-"]');
+        cont.forEach(function(x){x.classList.remove("ok","bad");});
+        if(p.c>=0){cont[p.c].classList.add("ok");if(j!==p.c)el.classList.add("bad");}else{el.classList.add("ok");}
+        document.getElementById("supretro-"+k).innerHTML='<div class="exp">'+
+          (p.c>=0?'<b>Correcta: '+String.fromCharCode(97+p.c)+') '+esc(p.o[p.c])+'</b><br><br>':'')+
+          esc(p.x||"Sin explicación todavía.")+'</div>';
+      };
+    });
+    return;
+  }
+  var h='<div class="card"><h2>Supuestos prácticos</h2><p class="mut">Casos completos con sus preguntas y la explicación de cada respuesta.</p></div>';
+  h+='<div class="grid">'+SUP.map(function(s){
+    return '<div class="tcard" data-sup="'+s.id+'"><b>'+esc(s.titulo)+'</b><span class="mut">'+
+      (s.preguntas||[]).length+' preguntas · '+esc(s.fuente||"")+'</span></div>';}).join("")+'</div>';
+  V.innerHTML=h;
+  V.querySelectorAll("[data-sup]").forEach(function(c){c.onclick=function(){S.sup=c.dataset.sup;pintar();window.scrollTo(0,0);};});
+}
+
+function mazos(){
+  var m={};
+  ANKI.forEach(function(c){var k=c.mazo||"Anki";(m[k]=m[k]||[]).push(c);});
+  var out=[];
+  Object.keys(m).sort().forEach(function(k){out.push({id:"anki:"+k,nombre:k,tipo:"anki",cartas:m[k]});});
+  var g={};
+  CORT.forEach(function(c){var k=c.b||"otros";(g[k]=g[k]||[]).push(c);});
+  Object.keys(g).sort().forEach(function(k){out.push({id:"cortas:"+k,nombre:"Preguntas cortas · "+nombreBloque(k),tipo:"cortas",cartas:g[k]});});
+  return out;
+}
+function vRepaso(){
+  var ms=mazos();
+  if(!S.mazo){
+    var h='<div class="card"><h2>Repaso</h2><p class="mut">Tarjetas de tus mazos de Anki y las preguntas cortas de los minitemas. Marca si la sabias: las que falles vuelven antes.</p></div>';
+    h+='<div class="grid">'+ms.map(function(m){
+      return '<div class="tcard" data-mazo="'+esc(m.id)+'"><b>'+esc(m.nombre)+'</b><span class="mut">'+
+        m.cartas.length+' tarjetas</span></div>';}).join("")+'</div>';
+    V.innerHTML=h;
+    V.querySelectorAll("[data-mazo]").forEach(function(c){c.onclick=function(){S.mazo=c.dataset.mazo;S.cola=null;S.carta=0;pintar();};});
+    return;
+  }
+  var m=ms.filter(function(x){return x.id===S.mazo;})[0];
+  if(!m){S.mazo=null;pintar();return;}
+  if(!S.cola||S.colaMazo!==S.mazo){
+    S.colaMazo=S.mazo;
+    var nuevos=[],fall=[],bien=[];
+    m.cartas.forEach(function(c,i){
+      var k=c.id||c.pregunta||c.p;
+      var st=P.carta[k];
+      if(!st)nuevos.push(i); else if(st.ok)bien.push(i); else fall.push(i);
+    });
+    S.cola=barajar(nuevos).concat(barajar(fall)).concat(barajar(bien));
+    S.carta=0;
+  }
+  if(!S.cola.length){S.cola=null;pintar();return;}
+  var pos=S.carta%S.cola.length;
+  var c=m.cartas[S.cola[pos]];
+  var preg=c.pregunta||c.p, resp=c.respuesta||c.r, extra=c.extra||"";
+  var cid=c.id||preg;
+  var sabidas=m.cartas.filter(function(x){var st=P.carta[x.id||x.pregunta||x.p];return st&&st.ok;}).length;
+  var h='<div class="card"><div class="row" style="justify-content:space-between">'+
+    '<span class="mut">'+esc(m.nombre)+' · tarjeta '+pos+1+' de '+S.cola.length+'</span>'+
+    '<span class="mut">sabidas '+sabidas+'/'+m.cartas.length+'</span></div>'+
+    '<div class="row" style="justify-content:flex-end;margin-top:6px">'+
+    '<button class="btn ghost" id="salirMazo">Salir</button></div>'+
+    '<div class="flash" style="margin-top:8px"><h2 style="font-size:19px">'+esc(preg)+'</h2></div>'+
+    '<div id="resp" style="display:none"><div class="exp">'+esc(resp)+
+      (extra?'<br><br><span class="mut">'+esc(extra)+'</span>':'')+'</div></div>'+
+    '<div class="row" style="margin-top:16px">'+
+    '<button class="btn" id="ver">Ver respuesta</button>'+
+    '<button class="btn ghost" id="no">No la sabía</button>'+
+    '<button class="btn" id="si" style="background:var(--acc2)">La sabía</button>'+
+    '</div></div>';
+  V.innerHTML=h;
+  document.getElementById("salirMazo").onclick=function(){S.mazo=null;S.cola=null;pintar();};
+  document.getElementById("ver").onclick=function(){document.getElementById("resp").style.display="block";};
+  function avanzar(ok){
+    P.carta[cid]={ok:ok,ts:Date.now()};guardar();
+    if(!ok){
+      var repetir=S.cola[pos];
+      var destino=Math.min(S.cola.length,pos+6);
+      S.cola.splice(destino,0,repetir);
+    }
+    S.carta++;
+    pintar();
+  }
+  document.getElementById("si").onclick=function(){avanzar(true);};
+  document.getElementById("no").onclick=function(){avanzar(false);};
+}
+
+function aplicarRevision(){
+  PREG.forEach(function(p){
+    var r=P.rev[p.id];
+    if(r===undefined)return;
+    if(r==="ok"){p.d=0;p.cl="oficial";}
+    else if(typeof r==="number"){p.c=r;p.cl="propuesta";p.d=0;}
+  });
+}
+aplicarRevision();
+function vBanco(){
+  var f=String(S.bq||"").toLowerCase();
+  var lista=PREG.filter(function(p){
+    if(S.bbloque&&p.b!==S.bbloque)return false;
+    if(S.bfiltro==="sin"&&p.c>=0)return false;
+    if(S.bfiltro==="duda"&&!p.d)return false;
+    if(!f)return true;
+    return (p.e+" "+p.o.join(" ")).toLowerCase().indexOf(f)>=0;
+  });
+  var porPag=30, total=lista.length, pags=Math.max(1,Math.ceil(total/porPag));
+  if(S.bpag===undefined||S.bpag>=pags)S.bpag=0;
+  var trozo=lista.slice(S.bpag*porPag,(S.bpag+1)*porPag);
+  var h='<div class="card tight"><h2 style="margin-bottom:8px">Banco de preguntas</h2>'+
+    '<div class="row" style="margin-bottom:8px"><input id="bq" placeholder="Buscar por texto (RAID, plazos, puerto…)" '+
+    'style="flex:1;min-width:220px;background:#0a0d11;border:1px solid var(--line);color:var(--fg);padding:9px 12px;border-radius:9px"></div>'+
+    '<div>'+chipsBloque()+'</div>'+
+    '<div style="margin-bottom:6px">'+
+    '<span class="chip'+(S.bfiltro==null?" on":"")+'" data-bf="">Todas</span>'+
+    '<span class="chip'+(S.bfiltro==="sin"?" on":"")+'" data-bf="sin">Sin clave</span>'+
+    '<span class="chip'+(S.bfiltro==="duda"?" on":"")+'" data-bf="duda">Clave en duda</span>'+
+    '</div>'+
+    '<div class="mut">'+fmt(total)+' preguntas · página '+(S.bpag+1)+' de '+pags+'</div></div>';
+  h+='<div style="margin-bottom:12px">';
+  if(S.bpag>0)h+='<button class="chip" data-pag="'+(S.bpag-1)+'">← Anterior</button>';
+  if(S.bpag<pags-1)h+='<button class="chip" data-pag="'+(S.bpag+1)+'">Siguiente →</button>';
+  h+='</div>';
+  trozo.forEach(function(p){
+    h+='<div class="card tight"><div class="mut" style="margin-bottom:6px">'+
+      esc(temaTitulo(p.t))+' · '+esc(p.f)+(p.y?" · "+p.y:"")+' · '+
+      (p.cl==="oficial"?'<span style="color:var(--acc2)">clave oficial</span>':(p.cl==="propuesta"?'<span style="color:#e6c98a">respuesta propuesta</span>':(p.cl==="dudosa"?'<span style="color:#f0a0a0">dudosa</span>':'sin clave')))+
+      (p.d?' · <span style="color:#f0a0a0">clave en duda</span>':'')+
+      (P.rev[p.id]!==undefined?' · <span style="color:var(--acc2)">revisada</span>':'')+
+      '</div><b style="font-size:15.5px">'+esc(p.e)+'</b>';
+    p.o.forEach(function(o,j){
+      var marca="";
+      if(j===p.c)marca=' style="color:var(--acc2);font-weight:650"';
+      h+='<div'+marca+' class="mut" style="margin:5px 0 5px 12px;font-size:14.5px">'+
+         String.fromCharCode(97+j)+') '+esc(o)+'</div>';
+    });
+    if(p.x)h+='<details style="margin-top:8px"><summary style="cursor:pointer;color:var(--acc);font-size:14px">Ver explicación</summary>'+
+      '<div class="exp">'+esc(p.x)+'</div></details>';
+    if(p.d){
+      h+='<div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><span class="mut" style="font-size:12.5px">Revisión:</span>'+
+         '<button class="chip" data-ok="'+esc(p.id)+'">la plantilla tiene razón</button>'+
+         p.o.map(function(o,j){return '<button class="chip" data-corr="'+esc(p.id)+":"+j+'">'+"abcd"[j]+') es la buena</button>';}).join('')+
+         '</div>';
+    }
+    h+='</div>';
+  });
+  if(!trozo.length)h+='<div class="card">Nada con ese filtro.</div>';
+  V.innerHTML=h;
+  var inp=document.getElementById("bq");
+  if(inp){
+    inp.value=S.bq||"";
+    inp.oninput=function(e){S.bqFocus=true;S.bq=e.target.value;S.bpag=0;pintar();};
+    if(S.bqFocus){inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length);}
+  }
+  V.querySelectorAll("[data-pag]").forEach(function(b){b.onclick=function(){S.bpag=+b.dataset.pag;pintar();window.scrollTo(0,0);};});
+  V.querySelectorAll("[data-bf]").forEach(function(b){b.onclick=function(){S.bfiltro=b.dataset.bf===""?null:b.dataset.bf;S.bpag=0;pintar();};});
+  V.querySelectorAll("[data-ok]").forEach(function(b){b.onclick=function(){P.rev[b.dataset.ok]="ok";guardar();aplicarRevision();pintar();};});
+  V.querySelectorAll("[data-corr]").forEach(function(b){b.onclick=function(){var q=b.dataset.corr.split(":");P.rev[q[0]]=+q[1];guardar();aplicarRevision();pintar();};});
+  engancharBloques();
+}
+
+function diasPara(fecha){
+  var hoy=new Date(); hoy.setHours(0,0,0,0);
+  var f=new Date(fecha+"T00:00:00");
+  if(isNaN(f.getTime()))return null;
+  return Math.round((f-hoy)/86400000);
+}
+function vProgreso(){
+  var examen=localStorage.getItem("examen")||"2027-05-08";
+  var temasTotal=0; bloques().forEach(function(b){temasTotal+=b.temas.length;});
+  var dias=diasPara(examen);
+  var ids=Object.keys(P.resp);
+  var total=PREG.filter(function(p){return p.c>=0;}).length;
+  var bien=ids.filter(function(i){return P.resp[i]===1;}).length;
+  var pct=ids.length?Math.round(100*bien/ids.length):0;
+  var h='<div class="card"><div class="row" style="justify-content:space-between;align-items:flex-end">'+
+    '<div><div class="mut">Cuenta atrás para el examen</div>'+
+    '<div class="big" style="font-size:34px;color:var(--acc2)">'+(dias===null?'—':(dias>0?dias+' días':(dias===0?'¡hoy!':'fecha pasada')))+'</div>'+
+    '<div class="mut">'+(dias!==null&&dias>0?(Math.round(dias/7)+' semanas · '+Math.round(dias/30)+' meses'):'')+'</div>'+
+    (dias!==null&&dias>0?'<div style="margin-top:8px;font-size:13px;color:#9fb4c1">Plan al día de hoy: <b>'+
+      String(Math.round(10*temasTotal/dias*7)/10).replace('.',',')+' temas por semana</b> y <b>'+
+      Math.ceil((PREG.filter(function(p){return p.c>=0;}).length)/dias)+' preguntas al día</b> para verlas todas.</div>':'')+
+    '</div>'+
+    '<div><label class="mut" for="fexamen" style="display:block;margin-bottom:4px">Fecha del examen</label>'+
+    '<input type="date" id="fexamen" value="'+esc(examen)+'" style="background:#141a1f;border:1px solid #2a3a45;color:var(--tx);padding:8px 10px;border-radius:8px"></div></div></div>';
+  var sinEmpezar=[], peor=null;
+  bloques().forEach(function(b){b.temas.forEach(function(t){
+    var qs=PREG.filter(function(p){return p.t===t.id&&p.c>=0;});
+    if(!qs.length)return;
+    var hechas=qs.filter(function(p){return P.resp[p.id]!==undefined;}).length;
+    if(!hechas){sinEmpezar.push({t:t,n:qs.length});return;}
+    var ok=qs.filter(function(p){return P.resp[p.id]===1;}).length;
+    var pct=Math.round(100*ok/hechas);
+    if(!peor||pct<peor.pct)peor={t:t,pct:pct,hechas:hechas,n:qs.length};
+  });});
+  if(sinEmpezar.length||peor){
+    h+='<div class="card"><h2 style="margin-top:0">Hoy toca</h2><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(250px,1fr))">';
+    if(sinEmpezar.length){
+      var s0=sinEmpezar[0];
+      h+='<div class="stat"><div class="l">Temas sin empezar</div><div class="big">'+sinEmpezar.length+'</div>'+
+         '<div class="mut">Empieza por <b>'+esc(s0.t.titulo)+'</b></div>'+
+         '<div class="row" style="gap:8px;margin-top:10px"><button class="btn" data-irtema="'+s0.t.id+'">Estudiar</button>'+
+         '<button class="btn ghost" data-testtema="'+s0.t.id+'">Test</button></div></div>';
+    }
+    if(peor){
+      h+='<div class="stat"><div class="l">El que peor llevas</div><div class="big">'+peor.pct+'%</div>'+
+         '<div class="mut">'+esc(peor.t.titulo)+' · '+peor.hechas+' de '+peor.n+' hechas</div>'+
+         '<div class="row" style="gap:8px;margin-top:10px"><button class="btn" data-testtema="'+peor.t.id+'">Repasar con test</button></div></div>';
+    }
+    h+='</div></div>';
+  }
+  h+='<div class="card"><h2>Progreso</h2><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">'+
+    '<div class="stat"><div class="l">Preguntas hechas</div><div class="big">'+ids.length+'</div><div class="mut">de '+total+'</div></div>'+
+    '<div class="stat"><div class="l">Aciertos</div><div class="big">'+pct+'%</div><div class="bar"><i style="width:'+pct+'%"></i></div></div>'+
+    '<div class="stat"><div class="l">Temas abiertos</div><div class="big">'+Object.keys(P.visto).length+'</div></div></div></div>';
+  var porB={};
+  PREG.forEach(function(p){
+    var b=porB[p.b]||(porB[p.b]={n:0,k:0,x:0});
+    b.n++; if(p.c>=0)b.k++; if(p.x)b.x++;
+  });
+  h+='<div class="card"><h3 style="margin-top:0">Estado del banco</h3><table class="tabla">'+
+     '<tr><th>Bloque</th><th>Preguntas</th><th>Con clave</th><th>Con explicación</th></tr>';
+  Object.keys(porB).sort().forEach(function(k){
+    var b=porB[k];
+    h+='<tr><td>'+esc(nombreBloque(k))+'</td><td class="cuenta">'+fmt(b.n)+'</td>'+
+       '<td class="cuenta">'+fmt(b.k)+' ('+Math.round(100*b.k/b.n)+'%)</td>'+
+       '<td class="cuenta">'+fmt(b.x)+' ('+Math.round(100*b.x/b.n)+'%)</td></tr>';
+  });
+  var tot={n:0,k:0,x:0};
+  Object.keys(porB).forEach(function(k){tot.n+=porB[k].n;tot.k+=porB[k].k;tot.x+=porB[k].x;});
+  var dud=PREG.filter(function(p){return p.d;}).length;
+  var revu=Object.keys(P.rev).length;
+  h+='<tr><td><b>Total</b></td><td class="cuenta"><b>'+fmt(tot.n)+'</b></td>'+
+     '<td class="cuenta"><b>'+fmt(tot.k)+'</b></td><td class="cuenta"><b>'+fmt(tot.x)+'</b></td></tr>';
+  h+='</table>'+(dud?'<p class="mut" style="margin-top:8px">'+fmt(dud)+' preguntas tienen la clave en duda: el modelo que escribió la explicación cree que la respuesta marcada puede ser errónea. Aparecen con la etiqueta «clave en duda» y se revisan desde el Banco.</p>':'')+
+    (revu?'<p class="mut">Has revisado '+fmt(revu)+' '+(revu===1?'pregunta':'preguntas')+'.</p>':'')+'</div>';
+  h+='<div class="card"><h3 style="margin-top:0">Por tema</h3><table class="tabla"><tr><th>Tema</th><th>Hechas</th><th>Aciertos</th></tr>';
+  var filas=[];
+  bloques().forEach(function(b){b.temas.forEach(function(t){
+    var qs=PREG.filter(function(p){return p.t===t.id&&p.c>=0;});
+    if(!qs.length)return;
+    var hechas=qs.filter(function(p){return P.resp[p.id]!==undefined;});
+    var ok=hechas.filter(function(p){return P.resp[p.id]===1;}).length;
+    filas.push({t:t,pct:hechas.length?Math.round(100*ok/hechas.length):0,n:hechas.length,tot:qs.length});
+  });});
+  filas.sort(function(a,b){return a.pct-b.pct;});
+  filas.forEach(function(f){
+    h+='<tr><td>'+esc(f.t.titulo)+'</td><td class="cuenta">'+f.n+'/'+f.tot+'</td><td class="cuenta">'+
+      (f.n?f.pct+"%":"—")+'<div class="bar"><i style="width:'+f.pct+'%"></i></div></td></tr>';});
+  var fallos=PREG.filter(function(p){return P.resp[p.id]===0;});
+  h+='</table><div class="row" style="margin-top:16px">'+
+     (fallos.length?'<button class="btn" id="testFallos">Repasar mis fallos ('+fallos.length+')</button>':'')+
+     '<button class="btn ghost" id="borrar">Borrar progreso</button></div></div>';
+  V.innerHTML=h;
+  var fe=document.getElementById("fexamen");
+  V.querySelectorAll("[data-irtema]").forEach(function(b){b.onclick=function(){S.tab="temario";S.tema=b.dataset.irtema;S.filtro="";pintar();window.scrollTo(0,0);};});
+  V.querySelectorAll("[data-testtema]").forEach(function(b){b.onclick=function(){S.tab="tests";S.filtro=b.dataset.testtema;S.test=null;pintar();window.scrollTo(0,0);};});
+  if(fe)fe.onchange=function(){if(fe.value){localStorage.setItem("examen",fe.value);pintar();}};
+  var tf=document.getElementById("testFallos");
+  if(tf)tf.onclick=function(){ S.tab="tests";S.filtro="";S.test=barajar(fallos).slice(0,40);
+    S.i=0;S.aciertos=0;S.fallos=0;S.respuestas=[];pintar();window.scrollTo(0,0); };
+  document.getElementById("borrar").onclick=function(){
+    if(confirm("¿Borrar todo el progreso?")){P={resp:{},visto:{},carta:{},examen:[]};guardar();pintar();}};
+}
+
+function vBuscar(){
+  var f=S.busqueda.toLowerCase();
+  V.innerHTML='<div class="card">Buscando «'+esc(S.busqueda)+'»…</div>';
+  cargarTodos().then(function(){
+    var out=[];
+    bloques().forEach(function(b){(b.temas||[]).forEach(function(t){
+      if(t.titulo.toLowerCase().indexOf(f)>=0)out.push({tipo:"Tema",ref:t.id,titulo:t.titulo,ctx:b.nombre});
+    });});
+    PREG.forEach(function(p){
+      if(p.e.toLowerCase().indexOf(f)>=0)out.push({tipo:"Pregunta",ref:p.t,titulo:p.e,ctx:temaTitulo(p.t)});
+    });
+    CORT.forEach(function(c){
+      if(c.p.toLowerCase().indexOf(f)>=0||c.r.toLowerCase().indexOf(f)>=0)
+        out.push({tipo:"Tarjeta",ref:c.t,titulo:c.p+" → "+c.r,ctx:nombreBloque(c.b)});
+    });
+    Object.keys(window.TEMAS||{}).forEach(function(id){
+      var t=(window.TEMAS||{})[id];if(!t||!t.md)return;
+      var i=t.md.toLowerCase().indexOf(f);
+      if(i>=0)out.push({tipo:"Temario",ref:id,titulo:temaTitulo(id)+" · fragmento",
+        ctx:"…"+t.md.slice(Math.max(0,i-90),i+130).split(String.fromCharCode(10)).join(" ")+"…"});
+    });
+    var tipos={};out.forEach(function(o){tipos[o.tipo]=(tipos[o.tipo]||0)+1;});
+    var h='<div class="card tight"><b>'+out.length+' resultados</b> <span class="mut">'+
+      Object.keys(tipos).map(function(k){return k+": "+tipos[k];}).join(" · ")+'</span></div><div class="card">';
+    out.slice(0,80).forEach(function(o){
+      h+='<div style="padding:10px 0;border-bottom:1px solid var(--line)">'+
+        '<span class="badge">'+o.tipo+'</span> <b>'+esc(String(o.titulo).slice(0,240))+'</b>'+
+        '<div class="mut">'+esc(o.ctx||"")+'</div>'+
+        (o.tipo==="Tema"||o.tipo==="Temario"?'<button class="chip" data-ir="'+o.ref+'">Abrir tema</button>':'')+
+        (o.tipo==="Pregunta"?'<button class="chip" data-test="'+o.ref+'">Test del tema</button>':'')+
+        '</div>';
+    });
+    if(out.length>80)h+='<p class="mut">Mostrando 80 de '+out.length+'. Afina la búsqueda.</p>';
+    V.innerHTML=h+'</div>';
+    V.querySelectorAll("[data-ir]").forEach(function(b){b.onclick=function(){
+      S.tab="temario";S.tema=b.dataset.ir;S.filtro=S.busqueda;pintar();window.scrollTo(0,0);};});
+    V.querySelectorAll("[data-test]").forEach(function(b){b.onclick=function(){
+      S.tab="tests";S.filtro=b.dataset.test;S.test=null;pintar();};});
+  });
+}
+
+pintar();
+</script>
+</body></html>
