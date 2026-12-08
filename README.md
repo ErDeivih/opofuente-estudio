@@ -1,13 +1,23 @@
 # Opofuente
 
-Academia personal para preparar las oposiciones de TAI, C1 y Castilla y León.
+Academia personal para preparar Técnico Auxiliar de Informática de la Administración del Estado y
+Técnico de Soporte Informático de Castilla y León. Permite estudiar por temas, hacer tests y
+simulacros, resolver supuestos y repasar con FSRS. La corrección enlaza al apartado del temario y
+permite abrirlo junto a la pregunta. La aplicación Android sincroniza la biblioteca por Wi-Fi y
+permite estudiar sin conexión.
 
-Abre **`Abrir academia.bat`** para arrancar Opofuente en tu navegador. Utiliza Python y un servidor
-local. Desde ahí puedes hacer tests con explicación inmediata, marcar dudas y erratas, repasar con
-FSRS, resolver supuestos y hacer simulacros cronometrados. El botón **Guardar para estudiar sin
-conexión** descarga el material para este navegador. Consulta [la guía de estudio y publicación](ESTUDIO.md).
+## Edición actual
 
-Consulta [desarrollo y migración](DESARROLLO.md) y el [relevo del proyecto](RELEVO-OPOFUENTE.md) para integrar cambios.
+El corte del 7 de diciembre de 2026 incluye 66 temas de temario en PDF, 15.774 preguntas puntuables
+con explicación, 100 supuestos interactivos y 40 supuestos escritos. Este repositorio publica el
+código de la web y de Android, el visor, la biblioteca editorial y las herramientas. La edición de
+estudio con sus bancos, PDFs y originales se mantiene en un espacio de trabajo privado.
+
+En el proyecto local completo, abre **`Abrir academia.bat`** para estudiar o **`Abrir biblioteca.bat`**
+para usar el lector y la bandeja de recursos. Consulta [la guía de estudio y publicación](ESTUDIO.md),
+[desarrollo y migración](DESARROLLO.md) y el [relevo del proyecto](RELEVO-OPOFUENTE.md).
+
+[Presentación en el portfolio](https://erdeivih.github.io/proyectos/opofuente/)
 
 ## Academia anterior
 
