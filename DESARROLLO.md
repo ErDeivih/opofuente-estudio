@@ -1,6 +1,6 @@
 # Desarrollo de Opofuente
 
-Opofuente es una aplicación privada de estudio para TAI y Técnico de Soporte Informático de Castilla y León. El código de la web, la APK Android y las herramientas de construcción se mantienen en el repositorio. Los bancos editoriales, el fondo documental, los originales y los artefactos de distribución se mantienen en el espacio de trabajo local.
+Opofuente es una aplicación privada de estudio para TAI y Técnico de Soporte Informático de Castilla y León. El repositorio público contiene el código de la web, el proyecto Android y las herramientas de construcción. Los bancos editoriales, el fondo documental, los originales y los artefactos de distribución se mantienen en el espacio de trabajo local.
 
 ## Abrir el proyecto completo en Windows
 
