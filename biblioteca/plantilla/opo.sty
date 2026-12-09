@@ -3,7 +3,10 @@
 \ProvidesPackage{opo}[2026/11/27 Temario Opofuente]
 
 % ---------- Página y tipografía ----------
-\RequirePackage[a4paper,top=2.3cm,bottom=2.3cm,left=2.2cm,right=2.2cm,headheight=14pt]{geometry}
+\RequirePackage[a4paper,top=2.2cm,bottom=2.0cm,left=1.9cm,right=1.9cm,headheight=15pt,headsep=10pt]{geometry}
+\linespread{1.08}
+\widowpenalty=10000
+\clubpenalty=10000
 \RequirePackage{fontspec}
 \RequirePackage[spanish,es-noshorthands,es-tabla]{babel}
 % El texto extraído debe conservar las letras de ligaduras y los paréntesis.
@@ -28,24 +31,31 @@
 \RequirePackage{fvextra}
 \RequirePackage{upquote}
 \RequirePackage{footnotehyper}
+\RequirePackage{needspace}
+\RequirePackage{lastpage}
 \makesavenoteenv{longtable}
 \RequirePackage{ulem}\normalem
 \RequirePackage{xurl}
 \RequirePackage[unicode,colorlinks=true,linkcolor=opoazul,urlcolor=opoazul]{hyperref}
 \RequirePackage{bookmark}
 
-% ---------- Colores ----------
-\definecolor{opoazul}{HTML}{1F4E79}
-\definecolor{opoazulclaro}{HTML}{DCE8F5}
-\definecolor{opoverde}{HTML}{2E7D32}
-\definecolor{opoverdeclaro}{HTML}{E3F1E4}
-\definecolor{opoambar}{HTML}{B26A00}
-\definecolor{opoambarclaro}{HTML}{FFF3DC}
-\definecolor{oporojo}{HTML}{B3261E}
-\definecolor{oporojoclaro}{HTML}{FBE4E2}
-\definecolor{opogris}{HTML}{5F6368}
-\definecolor{opogrisclaro}{HTML}{F1F3F4}
+% ---------- Colores (alto contraste para tablet) ----------
+\definecolor{opoazul}{HTML}{163A5F}
+\definecolor{opoazulclaro}{HTML}{E3EEF8}
+\definecolor{opomorado}{HTML}{5B2C6F}
+\definecolor{opomoradoclaro}{HTML}{F2EAF7}
+\definecolor{opoverde}{HTML}{1E6B38}
+\definecolor{opoverdeclaro}{HTML}{E6F4EA}
+\definecolor{opoambar}{HTML}{9E5800}
+\definecolor{opoambarclaro}{HTML}{FFF4D9}
+\definecolor{oporojo}{HTML}{C01F1F}
+\definecolor{oporojoclaro}{HTML}{FDEAEA}
+\definecolor{oporesalta}{HTML}{FFF2A6}
+\definecolor{opogris}{HTML}{4A4F55}
+\definecolor{opogrisclaro}{HTML}{F4F6F8}
 \definecolor{opomarca}{HTML}{8A4B00}
+\definecolor{opotexto}{HTML}{1F2328}
+\AtBeginDocument{\color{opotexto}}
 
 % ---------- Compatibilidad con pandoc ----------
 \providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
@@ -63,11 +73,15 @@
 % listas a), b)... de más de 26 elementos: seguir con números en vez de fallar
 \let\opo@alph\@alph \def\@alph#1{\ifnum#1>26 \number#1\else\opo@alph{#1}\fi}
 \let\opo@Alph\@Alph \def\@Alph#1{\ifnum#1>26 \number#1\else\opo@Alph{#1}\fi}
-\makeatother
+% (los nombres con @ siguen disponibles dentro de este paquete)
 \newcounter{none}
 \providecommand{\passthrough}[1]{#1}
 % Conserva los subrayados de los apuntes originales
-\providecommand{\hl}[1]{{\color{opomarca}#1}}
+\DeclareRobustCommand{\hl}[1]{\bgroup\markoverwith{\textcolor{oporesalta}{\rule[-0.45ex]{2pt}{2.3ex}}}\ULon{#1}}
+\newcommand{\opoimp}[1]{{\bfseries\color{oporojo}#1}}
+\newcommand{\opoterm}[1]{{\sffamily\bfseries\color{opoazul}#1}}
+\newcommand{\opocita}[1]{{\sffamily\bfseries\color{opomorado}#1}}
+\newtcbox{\opobadge}[1][oporojo]{on line,arc=2pt,colback=#1!12,colframe=#1,coltext=#1!90!black,boxrule=0.5pt,left=3pt,right=3pt,top=1pt,bottom=1pt,fontupper=\sffamily\scriptsize\bfseries}
 \providecommand{\st}[1]{\sout{#1}}
 \providecommand{\ul}[1]{\uline{#1}}
 \setkeys{Gin}{width=\linewidth,height=0.42\textheight,keepaspectratio}
@@ -80,35 +94,50 @@
 % ---------- Títulos ----------
 \setcounter{secnumdepth}{0}
 \setcounter{tocdepth}{2}
-\titleformat{\section}{\sffamily\Large\bfseries\color{opoazul}}{}{0pt}{}[{\color{opoazul}\titlerule[1.2pt]}]
-\titleformat{\subsection}{\sffamily\large\bfseries\color{opoazul}}{}{0pt}{}
-\titleformat{\subsubsection}{\sffamily\normalsize\bfseries\color{opoazul!80!black}}{}{0pt}{}
-\titleformat{\paragraph}[runin]{\sffamily\normalsize\bfseries}{}{0pt}{}[.]
+\newcommand{\opo@hlplano}[1]{#1}
+\titleformat{\section}{\let\hl\opo@hlplano\sffamily\Large\bfseries\color{opoazul}}{}{0pt}{}[{\color{opoazul}\titlerule[1.4pt]}]
+\titleformat{\subsection}{\let\hl\opo@hlplano\sffamily\large\bfseries\color{opomorado}}{}{0pt}{\tikz[baseline=-0.5ex]\fill[opomorado] (0,0) rectangle (3pt,1.1em);\hspace{6pt}}
+\titleformat{\subsubsection}{\let\hl\opo@hlplano\sffamily\normalsize\bfseries\color{opoazul!85!black}}{}{0pt}{\textbullet\hspace{5pt}}
+\titleformat{\paragraph}[runin]{\let\hl\opo@hlplano\sffamily\normalsize\bfseries\color{opoazul}}{}{0pt}{}[.]
 \titlespacing*{\section}{0pt}{18pt}{10pt}
 \titlespacing*{\subsection}{0pt}{14pt}{6pt}
 
-% Una "parte" del tema (Resumen, Desarrollo, Test...) abre página
-\newcommand{\opoparte}[3][]{%
-  \clearpage
+% Una "parte" del tema (Resumen, Desarrollo, Test...) abre página; \opoparteinline no fuerza salto
+\providecommand{\opo@tema}{}
+\newcommand{\opotemacabecera}[1]{\gdef\opo@tema{#1}}
+\providecommand{\opo@parte}{}
+\newcommand{\opo@cabeza}[3]{%
+  \gdef\opo@parte{#2}%
   \if\relax\detokenize{#1}\relax\else\hypertarget{#1}{}\fi
   \phantomsection\addcontentsline{toc}{section}{#2}%
-  \begin{tcolorbox}[enhanced,colback=opoazul,colframe=opoazul,coltext=white,arc=2mm,boxrule=0pt,left=10pt,right=10pt,top=8pt,bottom=8pt]
-    {\sffamily\LARGE\bfseries #2}\par\smallskip
-    {\sffamily\small #3}
-  \end{tcolorbox}\bigskip}
+  \begin{tcolorbox}[enhanced,colback=opoazul,colframe=opoazul,coltext=white,borderline west={5pt}{0pt}{opomorado!60!white},arc=2mm,boxrule=0pt,left=12pt,right=10pt,top=7pt,bottom=7pt,before skip=6pt,after skip=8pt]
+    {\sffamily\Large\bfseries #2}%
+    \if\relax\detokenize{#3}\relax\else\par\smallskip{\sffamily\small\color{opoazulclaro} #3}\fi
+  \end{tcolorbox}\medskip}
+\newcommand{\opoparte}[3][]{\clearpage\opo@cabeza{#1}{#2}{#3}}
+\newcommand{\opoparteinline}[3][]{\Needspace{10\baselineskip}\vspace{8pt}\opo@cabeza{#1}{#2}{#3}}
 
 % ---------- Cabeceras ----------
 \pagestyle{fancy}
 \fancyhf{}
-\renewcommand{\headrulewidth}{0pt}
-\fancyfoot[C]{\sffamily\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.6pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{opoazul!45}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\footrulewidth}{0.4pt}
+\renewcommand{\footrule}{\hbox to\headwidth{\color{opogris!35}\leaders\hrule height \footrulewidth\hfill}}
+\fancyhead[L]{\sffamily\footnotesize\bfseries\color{opoazul}\opo@tema}
+\fancyhead[R]{\sffamily\footnotesize\color{opomorado}\opo@parte}
+\fancyfoot[L]{\sffamily\scriptsize\color{opogris}Opofuente · Temario}
+\fancyfoot[R]{\sffamily\footnotesize\bfseries\color{opoazul}\thepage\ / \pageref*{LastPage}}
 
 % ---------- Cajas didácticas ----------
-\tcbset{opobase/.style={enhanced,breakable,arc=1.5mm,boxrule=0.6pt,left=8pt,right=8pt,top=6pt,bottom=6pt,fonttitle=\sffamily\bfseries}}
+\tcbset{opobase/.style={enhanced,breakable,arc=1.5mm,boxrule=0.4pt,borderline west={3.5pt}{0pt}{tcbcolframe},left=10pt,right=10pt,top=6pt,bottom=6pt,before skip=8pt,after skip=8pt,fonttitle=\sffamily\bfseries\small}}
 \newtcolorbox{clave}[1][Clave para el examen]{opobase,colback=opoambarclaro,colframe=opoambar,title={#1}}
 \newtcolorbox{definicion}[1][Definición]{opobase,colback=opoazulclaro,colframe=opoazul,title={#1}}
 \newtcolorbox{trampa}[1][Trampa habitual]{opobase,colback=oporojoclaro,colframe=oporojo,title={#1}}
 \newtcolorbox{recuerda}[1][Recuerda]{opobase,colback=opoverdeclaro,colframe=opoverde,title={#1}}
+\newtcolorbox{repaso}[1][Para memorizar]{opobase,colback=opomoradoclaro,colframe=opomorado,title={#1}}
+\newcommand{\opoficha}[2]{\begin{tcolorbox}[enhanced,nobeforeafter,arc=1.5mm,colback=white,colframe=opoazul!60,borderline north={2.5pt}{0pt}{opoazul},boxrule=0.5pt,left=7pt,right=7pt,top=5pt,bottom=5pt]{\sffamily\footnotesize\bfseries\color{opoazul}#1}\par\smallskip{\small #2}\end{tcolorbox}}
+\newcommand{\opocompara}[4]{\begin{tcolorbox}[enhanced,sidebyside,sidebyside align=top,arc=1.5mm,colback=white,colframe=opoazul!50,boxrule=0.6pt,segmentation style={solid,opoazul!35,line width=0.8pt},left=8pt,right=8pt,top=6pt,bottom=6pt,before skip=8pt,after skip=8pt]{\sffamily\bfseries\color{opoazul}#1}\par\smallskip #2\tcblower{\sffamily\bfseries\color{opomorado}#3}\par\smallskip #4\end{tcolorbox}}
 \newtcolorbox{nota}[1][Nota]{opobase,colback=opogrisclaro,colframe=opogris,title={#1}}
 \newtcolorbox{dato}[1][Dato que cae]{opobase,colback=white,colframe=opoambar,borderline west={3pt}{0pt}{opoambar},boxrule=0pt,title={#1},coltitle=opoambar,colbacktitle=white}
 
@@ -128,6 +157,7 @@
 % ---------- Portada del tema ----------
 % \opoportada{programa}{id}{título}{epígrafe oficial}{bloque}{fuentes (texto)}
 \newcommand{\opoportada}[6]{%
+  \gdef\opo@parte{}%
   \thispagestyle{empty}
   \begin{tikzpicture}[remember picture,overlay]
     \fill[opoazul] (current page.north west) rectangle ([yshift=-7.2cm]current page.north east);
@@ -148,5 +178,26 @@
   \clearpage
   {\hypersetup{linkcolor=black}\tableofcontents}
   \clearpage}
+
+% ---------- Listas, código, citas y tablas ----------
+\AtBeginDocument{%
+  \setlist[itemize]{leftmargin=1.6em,itemsep=3pt,parsep=1pt,topsep=4pt}
+  \setlist[itemize,1]{label=\textcolor{opoazul}{\rule[0.25ex]{0.42em}{0.42em}}}
+  \setlist[itemize,2]{label=\textcolor{opomorado}{\textbullet}}
+  \setlist[itemize,3]{label=\textcolor{opogris}{\textendash}}
+  \setlist[enumerate]{leftmargin=1.8em,itemsep=3pt,parsep=1pt,topsep=4pt}
+  \setlist[enumerate,1]{label=\sffamily\bfseries\color{opoazul}\arabic*.}
+  \setlist[enumerate,2]{label=\sffamily\bfseries\color{opomorado}\alph*)}
+}
+\definecolor{opocodbg}{HTML}{F5F7FA}
+\definecolor{opocodborder}{HTML}{2B5B84}
+\renewenvironment{Shaded}{\begin{tcolorbox}[enhanced,breakable,arc=1.5mm,colback=opocodbg,colframe=opocodborder!30,borderline west={3pt}{0pt}{opocodborder},boxrule=0.4pt,left=8pt,right=8pt,top=5pt,bottom=5pt,before skip=8pt,after skip=8pt]}{\end{tcolorbox}}
+\RecustomVerbatimEnvironment{verbatim}{Verbatim}{breaklines,breakanywhere,fontsize=\small,frame=leftline,framerule=2.5pt,rulecolor=\color{opocodborder},xleftmargin=6pt,framesep=6pt}
+\newcommand{\opocod}[1]{\colorbox{opocodbg}{\ttfamily\small\color{opoazul!90!black}#1}}
+\renewenvironment{quote}{\begin{tcolorbox}[enhanced,breakable,arc=1mm,colback=opoazulclaro!45,colframe=opoazul!25,borderline west={3pt}{0pt}{opoazul},boxrule=0pt,left=10pt,right=8pt,top=5pt,bottom=5pt,before skip=6pt,after skip=6pt,fontupper=\small]}{\end{tcolorbox}}
+\setlength{\LTleft}{0pt}
+\setlength{\LTright}{0pt}
+\BeforeBeginEnvironment{longtable}{\begingroup\sffamily\small\setlength{\extrarowheight}{2pt}\arrayrulecolor{opoazul}\rowcolors{2}{opogrisclaro}{white}}
+\AfterEndEnvironment{longtable}{\endgroup}
 
 \endinput

@@ -27,14 +27,17 @@ def localizar_apartados(pdf, reglas):
     hallados = {}
     with pymupdf.open(pdf) as doc:
         agrupados = defaultdict(list)
-        for _, titulo, _, info in doc.get_toc(simple=False):
+        tabla = doc.get_toc(simple=False)
+        # El contenido empieza en la primera página con marcador: portada e índice quedan antes.
+        minimo = max(2, tabla[0][2] - 1) if tabla else 3
+        for _, titulo, _, info in tabla:
             agrupados[texto_normalizado(titulo)].append(info)
         marcadores = {titulo: opciones[0] for titulo, opciones in agrupados.items() if len(opciones) == 1}
         limites = []
         for regla in reglas:
             previo = marcadores.get(texto_normalizado(regla["after"]), {}) if regla.get("after") else {}
             siguiente = marcadores.get(texto_normalizado(regla["before"]), {}) if regla.get("before") else {}
-            limites.append((max(3, previo.get("page", 3)), siguiente.get("page", len(doc))))
+            limites.append((max(minimo, previo.get("page", minimo)), siguiente.get("page", len(doc))))
         for i, regla in enumerate(reglas):
             nombre = regla.get("bookmark")
             if not nombre and not any(regla.get(k) for k in ("after", "before", "last")):
@@ -47,7 +50,7 @@ def localizar_apartados(pdf, reglas):
                     destino = punto * pagina.transformation_matrix
                     hallados[i] = (float("inf"), numero + 1, round(destino.y / pagina.rect.height, 4))
         for pagina in doc if len(hallados) != len(reglas) else ():
-            if pagina.number < 3:
+            if pagina.number < minimo:
                 continue
             bloques = pagina.get_text("dict", flags=pymupdf.TEXTFLAGS_DICT & ~pymupdf.TEXT_PRESERVE_IMAGES)["blocks"]
             for bloque in bloques:

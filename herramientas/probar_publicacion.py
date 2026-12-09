@@ -132,8 +132,8 @@ for code, heading in (("b3-t03", "Consultas de grafos con GQL"), ("b4-t04", "Con
 
 # La plantilla de LaTeX guarda los destinos en coordenadas PDF (origen inferior).
 for code, heading, page, height in (
-    ("b3-t02", "Recursividad", 11, .6361),
-    ("b3-t02", "Filtrar, ordenar y extraer en Python", 5, .0682),
+    ("b3-t02", "Recursividad", 12, .5805),
+    ("b3-t02", "Filtrar, ordenar y extraer en Python", 6, .0741),
 ):
     topic = next(t for t in pdf_topics if t["id"] == code)
     section = next((s for s in topic.get("sections", []) if s["heading"] == heading), None)

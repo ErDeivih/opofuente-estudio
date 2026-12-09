@@ -53,10 +53,15 @@ Con la biblioteca abierta, añade `--incorporar` para enviar los archivos nuevos
 
 ## Qué lleva cada PDF de tema
 
-Portada con el epígrafe oficial (y la novedad de 2026 si la hay) · índice · *Esquema y claves* (cuando hay
-redacción propia) · esquema del tema en cajas · mapas mentales de Alfon · desarrollo propio (B2-T6) ·
-resumen esencial de Alfon (lo resaltado = lo que más cae) · desarrollo completo de gabrilov/tai (IA,
-contrastar) · test de práctica · hasta 80 preguntas oficiales con soluciones explicadas opción por opción.
+Portada con el epígrafe oficial (y la novedad de 2026 si la hay) · índice · repaso de un vistazo ·
+*Esquema y claves* (cuando hay redacción propia) · *Lo más preguntado* (lo marcado en rojo en los apuntes
+OEP26) · esquema del tema en cajas · mapas mentales de Alfon · desarrollo propio · resumen esencial de Alfon
+(lo resaltado = lo que más cae) · desarrollo completo de gabrilov/tai (IA, contrastar) con los apuntes OEP26
+de Sergio (Zoro TAI), que conservan el rojo y el amarillo · ampliaciones de material complementario · test
+de práctica · hasta 80 preguntas oficiales con soluciones explicadas opción por opción.
+
+El estilo vive en `plantilla/opo.sty` (cajas `clave`, `definicion`, `trampa`, `recuerda`, `nota`, `dato`,
+`repaso`; resaltador `\hl`, rojo `\opoimp`, cabecera con el tema y la parte, pie con página x de y).
 
 Los temas de Castilla y León reutilizan los temas TAI que los cubren y avisan en rojo de lo que falta
 (organización informática autonómica, supercomputación, servidores Windows y Outlook). Constitución,
@@ -72,6 +77,13 @@ de software cuentan con desarrollo propio. En los temas con test nuevo se incluy
 4. `python -B biblioteca/herramientas/importar_preguntas.py` reimporta los bancos externos.
 5. Redacción propia: `propio/<tema>.tex` (desarrollo) y `propio/<tema>-claves.tex` (esquema y claves) con las
    cajas `clave`, `definicion`, `trampa`, `recuerda`, `dato` y los estilos TikZ de `plantilla/opo.sty`.
+6. Apuntes Word con rojo y amarillo (OEP26): `python -B -X utf8 biblioteca/herramientas/cotejar_apuntes_nuevos.py`
+   mide cuánto recoge ya cada tema y `incorporar_apuntes_oep26.py <b1.docx> <b2.docx> <b3.docx> <b4.docx>` los
+   convierte por tema a `fuentes/apuntes-oep26/` conservando el color y genera «Lo más preguntado».
+7. Material en bruto: `buscar_huecos_bruto.py` localiza pasajes de teoría que el PDF de un tema no cubre y
+   `ampliar_temarios_modelos.py` redacta fichas (Hydrogen), exige una cita literal del pasaje y las pasa por un
+   segundo modelo (Haiku) que debe aceptar que están apoyadas, son pertinentes y nuevas. Las aceptadas quedan en
+   `fuentes/ampliaciones-bruto/<tema>/ampliaciones.tex`.
 
 ## Reglas
 
@@ -83,6 +95,8 @@ de software cuentan con desarrollo propio. En los temas con test nuevo se incluy
 ## Fuentes y licencias
 
 - Apuntes de Alfon (temario compartido en Telegram).
+- Apuntes OEP26 de Sergio (Zoro TAI), bloques 1 a 4: terceros, derechos sin verificar; solo estudio privado, con
+  crédito, y no se publican en el repositorio.
 - [gabrilov/tai](https://github.com/gabrilov/tai), MIT, redactado con IA.
 - [AcidClawX41/OpoTAI-Entrenador-Oposicion-TAI](https://github.com/AcidClawX41/OpoTAI-Entrenador-Oposicion-TAI),
   GPL-3.0: exámenes oficiales TAI 2015-2025 anotados.

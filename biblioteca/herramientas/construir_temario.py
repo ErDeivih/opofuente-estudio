@@ -34,7 +34,7 @@ PDF = BIB / "pdf"
 PLANTILLA = BIB / "plantilla"
 PROPIO = BIB / "propio"
 APPDATA = ROOT / "app" / "estudio-datos"
-VERSION = "5"  # súbelo para invalidar la caché de conversiones
+VERSION = "6"  # súbelo para invalidar la caché de conversiones
 
 LEVELS = ["section", "subsection", "subsubsection", "paragraph", "subparagraph"]
 EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u26FF\u2700-\u27BF\uFE0F\u200D\u20E3\U000E0000-\U000E007F]")
@@ -353,13 +353,35 @@ DESCRIPCION = {
     "alfon": "apuntes de Alfon (resumen con lo más preguntado en color)",
     "gabrilov": "github.com/gabrilov/tai, licencia MIT, redactado con ayuda de IA: contrastar",
     "propio": "desarrollo con referencias y ejemplos de estudio",
+    "oep26": "apuntes de Sergio (Zoro TAI) para la OEP 2026; lo más preguntado, en rojo; solo uso privado de estudio",
+    "bruto": "fichas redactadas a partir de otros apuntes del archivo, con cita literal comprobada y revisión cruzada; solo uso privado de estudio",
 }
+
+
+def ampliaciones(tid: str, cuerpo: list, fuentes_desc: list, info: dict | None = None) -> None:
+    """Añade las fichas aceptadas de `buscar_huecos_bruto` + `ampliar_temarios_modelos`."""
+    fichero = FUENTES / "ampliaciones-bruto" / tid / "ampliaciones.tex"
+    if not fichero.is_file():
+        return
+    cuerpo.append(r"\opoparte{Ampliaciones de material complementario}"
+                  r"{Datos y matices de otros apuntes que el tema no recogía; cada ficha cita su fuente. "
+                  r"Si el dato depende de una norma, contrástalo con la versión vigente.}")
+    cuerpo.append(fichero.read_text(encoding="utf-8"))
+    fuentes_desc.append(("Ampliaciones", DESCRIPCION["bruto"]))
+    if info is not None:
+        info["partes"].append("ampliaciones")
 
 
 def nombre_fuente(rel: str) -> str:
     p = Path(rel)
     n = re.sub(r"^\d+(,\d+)*\s*", "", p.stem).replace("_", " ").strip()
-    return n[:1].upper() + n[1:].lower() if n.isupper() else n
+    if re.fullmatch(r"b\d+ \d+", n.lower()):
+        return "Texto de desarrollo"
+    if n.isupper():
+        n = n[:1].upper() + n[1:].lower()
+        n = re.sub(r"\b(ue|lopd|lopdgdd|ce|boe|ens|eni|iso|iec|tic|rgpd|ia|dns|ip|tcp|html|xml|sql)\b",
+                   lambda m: m.group(0).upper(), n)
+    return n
 
 
 @lru_cache(maxsize=1)
@@ -457,16 +479,24 @@ def componer_tai(prog: dict, tema: dict, mapa: dict, cyl_de: list[str]) -> tuple
 
     for rel in mapa.get("resumen", []):
         resumen_tex.append((rel, incluir(rel, 2 if len(mapa.get("resumen", [])) > 1 else 1)))
-    for rel in mapa.get("desarrollo", []) + mapa.get("extra", []):
-        desarrollo_tex.append((rel, incluir(rel, 2 if len(mapa.get("desarrollo", [])) + len(mapa.get("extra", [])) > 1 else 1)))
+    desarrollos = mapa.get("desarrollo", []) + mapa.get("extra", [])
+    # Los .tex (apuntes OEP26) ya traen sus niveles: solo varias fuentes Markdown/Word compiten por el nivel de apartado.
+    convertibles = [rel for rel in desarrollos if not rel.endswith(".tex")]
+    for rel in desarrollos:
+        desarrollo_tex.append((rel, incluir(rel, 2 if len(convertibles) > 1 else 1)))
 
     propio = PROPIO / f"{tid}.tex"
     texto_propio = propio.read_text(encoding="utf-8") if propio.exists() else ""
     claves = PROPIO / f"{tid}-claves.tex"
     if claves.exists():
-        cuerpo.append(r"\opoparte{Esquema y claves}{}")
+        cuerpo.append(r"\opoparteinline{Esquema y claves}{}")
         cuerpo.append(claves.read_text(encoding="utf-8"))
         fuentes_desc.append(("Esquema y claves", DESCRIPCION["propio"]))
+    mas_preguntado = FUENTES / "apuntes-oep26" / tid / "lo-mas-preguntado.tex"
+    if mas_preguntado.exists():
+        cuerpo.append(r"\opoparteinline{Lo más preguntado (apuntes OEP26)}{}")
+        cuerpo.append(mas_preguntado.read_text(encoding="utf-8"))
+        info["partes"].append("mas-preguntado")
     encabezados = titulos(texto_propio, "section")
     if encabezados:
         esq = (r"\begin{enumerate}[leftmargin=*]" + "".join(r"\item " + titulo for titulo in encabezados)
@@ -475,7 +505,7 @@ def componer_tai(prog: dict, tema: dict, mapa: dict, cyl_de: list[str]) -> tuple
         ref = [texto_propio] if texto_propio else [t for _, t in desarrollo_tex] or [t for _, t in resumen_tex]
         esq = esquema(ref)
     if esq:
-        cuerpo.append(r"\opoparte{Esquema del tema}{}")
+        cuerpo.append(r"\opoparteinline{Esquema del tema}{}")
         cuerpo.append(esq)
         info["partes"].append("esquema")
     for i, rel in enumerate(mapa.get("mapa", [])):
@@ -489,7 +519,7 @@ def componer_tai(prog: dict, tema: dict, mapa: dict, cyl_de: list[str]) -> tuple
             cuerpo.append(r"\begin{center}\includegraphics[width=\linewidth,height=0.8\textheight,keepaspectratio]{" + img + r"}\end{center}")
             info["partes"].append("mapa")
     if texto_propio:
-        cuerpo.append(r"\clearpage")
+        cuerpo.append(r"\opoparte{Desarrollo del tema}{}")
         cuerpo.append(texto_propio)
         info["partes"].append("propio")
         fuentes_desc.append(("Desarrollo del tema", DESCRIPCION["propio"]))
@@ -504,11 +534,14 @@ def componer_tai(prog: dict, tema: dict, mapa: dict, cyl_de: list[str]) -> tuple
     if desarrollo_tex:
         cuerpo.append(r"\opoparte{Desarrollo completo}{}")
         for rel, t in desarrollo_tex:
-            if len(desarrollo_tex) > 1:
+            if len(convertibles) > 1 or rel.startswith("apuntes-oep26/"):
                 cuerpo.append(r"\section{" + tex_escape(nombre_fuente(rel)) + "}")
             cuerpo.append(t)
         info["partes"].append("desarrollo")
         fuentes_desc.append(("Desarrollo completo", DESCRIPCION["gabrilov"]))
+        if any(r.startswith("apuntes-oep26/") for r in mapa.get("extra", [])):
+            fuentes_desc.append(("Apuntes OEP26", DESCRIPCION["oep26"]))
+    ampliaciones(tid, cuerpo, fuentes_desc, info)
     for rel in mapa.get("test", []):
         cuerpo.append(r"\opoparte{Test de práctica}{}")
         cuerpo.append(incluir(rel, 1))
@@ -570,12 +603,19 @@ def ajustar_lineas_largas(tex):
                      r"\nolinkurl{paco@abedul.admin.org:/etc/hosts}"))
 
 
+def cabecera_tema(tid: str, corto: str, maximo: int = 62) -> str:
+    """Texto de la cabecera de página: etiqueta del tema y su título recortado para que quepa en una línea."""
+    t = corto if len(corto) <= maximo else corto[:maximo - 1].rsplit(" ", 1)[0] + "…"
+    return f"{tid} – {t}"
+
+
 def documento(tid, corto, portada, cuerpo):
     return "\n".join([
         r"\documentclass[11pt,a4paper]{article}",
         r"\usepackage{opo}",
         r"\hypersetup{pdftitle={" + tex_escape(tid + " " + corto) + "}}",
-        r"\begin{document}", portada, ajustar_lineas_largas("\n".join(cuerpo)), r"\end{document}", ""])
+        r"\begin{document}", r"\opotemacabecera{" + tex_escape(cabecera_tema(tid, corto)) + "}", portada,
+        ajustar_lineas_largas("\n".join(cuerpo)), r"\end{document}", ""])
 
 
 def titulo_corto(ep: str) -> str:
@@ -757,6 +797,7 @@ def componer_cyl(prog, tema, m, tai_por_id, mapa_tai):
             cuerpo.append(r"\section{Desarrollo: " + tex_escape(nombre_fuente(rel)) + "}")
             cuerpo.append(incluir(rel, 2))
         fuentes_desc.append((f"TAI B{t['bloque']} T{t['n']}", t["epigrafe"][:120]))
+    ampliaciones(tema["id"], cuerpo, fuentes_desc)
     if preguntas:
         cuerpo.append(r"\opoparte{Preguntas del tema con explicación}{Practica las reglas del programa de Soporte CyL.}")
         cuerpo.append(preguntas)
