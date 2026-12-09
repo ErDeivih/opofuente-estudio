@@ -339,10 +339,11 @@ main:has(.download-panel) .heading h1 { font-size: clamp(1.55rem, 2.5vw, 1.95rem
   max-height: none; padding: 0; border: 1px solid var(--line); border-radius: 13px; color: var(--ink); }
 .pdf-reader[open] { display: grid; grid-template-rows: minmax(0, 1fr); }
 .pdf-reader::backdrop { background: rgb(15 22 52 / 55%); }
-study-pdf { position: relative; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); min-width: 0; min-height: 0; background: var(--ground); }
+study-pdf { position: relative; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 26px; min-width: 0; min-height: 0; background: var(--ground); }
+study-pdf[data-exams-open] { grid-template-columns: minmax(0, 1fr) 26px clamp(13.5rem, 34%, 21rem); }
 study-pdf[data-controls-hidden] { grid-template-rows: 0 minmax(0, 1fr); }
 study-pdf[data-controls-hidden] .pdf-toolbar { visibility: hidden; overflow: hidden; }
-.pdf-toolbar { min-width: 0; position: relative; z-index: 1; background: var(--paper); }
+.pdf-toolbar { grid-column: 1 / -1; min-width: 0; position: relative; z-index: 1; background: var(--paper); }
 .pdf-controls { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; padding: .45rem .55rem;
   border-bottom: 1px solid var(--line); background: var(--paper); color: var(--muted); font-size: .82rem; }
 .pdf-controls button, .pdf-controls input, .pdf-controls select { min-height: 44px; border: 1px solid var(--line); color: var(--ink);
@@ -366,12 +367,43 @@ study-pdf[data-controls-hidden] .pdf-toolbar { visibility: hidden; overflow: hid
 .pdf-menu select { width: 100%; }
 .pdf-menu .pdf-zoom > button { flex: 1; }
 .pdf-results { position: absolute; top: 100%; width: 100%; background: var(--paper); }
-.pdf-paper { grid-row: 2; min-height: 0; overflow: auto; padding: 10px; scrollbar-gutter: stable; }
+.pdf-paper { grid-row: 2; grid-column: 1; min-height: 0; overflow: auto; padding: 10px; scrollbar-width: none; }
+.pdf-paper::-webkit-scrollbar { display: none; }
 .pdf-paper.continuous-pdf { position: relative; padding: 0; overscroll-behavior: contain; overflow-anchor: none; touch-action: pan-x pan-y; }
 .pdf-stack { width: var(--pdf-page-width); margin-inline: auto; padding-block: 12px; display: grid; gap: 12px; }
 .pdf-stack figure { display: grid; place-items: start center; width: var(--pdf-page-width); height: var(--pdf-page-height);
   margin: 0; background: var(--paper); box-shadow: 0 1px 5px #1d224320; }
 .pdf-stack canvas { width: 100%; height: auto; max-height: 100%; object-fit: contain; box-shadow: none; }
+.pdf-rail { grid-row: 2; grid-column: 2; position: relative; min-height: 0; touch-action: none; cursor: grab; user-select: none;
+  background: color-mix(in srgb, var(--ink) 6%, var(--ground)); border-left: 1px solid var(--line); }
+.pdf-rail-thumb { position: absolute; inset-inline: 4px; top: 0; min-height: 48px; border-radius: 9px;
+  background: color-mix(in srgb, var(--brand) 62%, var(--paper)); }
+.pdf-rail:hover .pdf-rail-thumb, .pdf-rail[data-dragging] .pdf-rail-thumb, .pdf-rail:focus-visible .pdf-rail-thumb { background: var(--brand); }
+.pdf-rail[data-dragging] { cursor: grabbing; }
+.pdf-rail-label { position: absolute; top: 0; right: 100%; margin-right: 8px; transform: translateY(-50%); white-space: nowrap; padding: .25rem .6rem;
+  border-radius: 7px; background: var(--deep); color: #fff; font-size: .78rem; font-variant-numeric: tabular-nums; opacity: 0; pointer-events: none; }
+.pdf-rail[data-dragging] .pdf-rail-label { opacity: 1; }
+.pdf-exams-toggle { font-size: .8rem; white-space: nowrap; }
+.pdf-exams-toggle[data-has-exams] { border-color: var(--brand); background: var(--soft); }
+.pdf-exams-toggle [data-exam-count]:not(:empty) { margin-left: .3rem; padding: 0 .38rem; border-radius: 99px; background: var(--brand); color: #fff; font-size: .72rem; }
+.pdf-exams { grid-row: 2; grid-column: 3; min-height: 0; overflow: auto; overscroll-behavior: contain; background: var(--paper);
+  border-left: 1px solid var(--line); padding: 0 .6rem .7rem; font-size: .84rem; line-height: 1.38; }
+.pdf-exams header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: .4rem;
+  background: var(--paper); padding-block: .45rem; }
+.pdf-exams header span { display: flex; gap: .3rem; }
+.pdf-exams header button { min-width: 44px; min-height: 44px; border: 1px solid var(--line); border-radius: 7px; background: var(--paper);
+  color: var(--ink); font-weight: 800; }
+.pdf-exams header button:disabled { opacity: .4; }
+.pdf-exams ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .55rem; }
+.pdf-exams li { border: 1px solid var(--line); border-left: 4px solid var(--brand); border-radius: 8px; padding: .4rem .55rem; background: var(--ground); }
+.pdf-exams li p { margin: .15rem 0 0; }
+.exam-tag { display: block; font-size: .72rem; font-weight: 800; color: var(--brand); }
+.exam-answer { color: var(--green); }
+.pdf-exams .exam-empty { color: var(--muted); padding: .4rem 0; }
+@media (max-width: 759px) {
+  study-pdf[data-exams-open] { grid-template-columns: minmax(0, 1fr) 26px; }
+  .pdf-exams { grid-column: 1 / -1; align-self: end; max-height: 46%; border-left: 0; border-top: 1px solid var(--line); box-shadow: 0 -4px 14px #1d224322; }
+}
 .pdf-find { background: var(--paper); min-width: 0; }
 .pdf-find input { width: auto; min-width: 0; flex: 1; }
 .pdf-results { display: grid; min-width: 0; gap: .3rem; padding: 0 .55rem; color: var(--muted); font-size: .82rem; }

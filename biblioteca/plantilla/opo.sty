@@ -78,9 +78,10 @@
 \providecommand{\passthrough}[1]{#1}
 % Conserva los subrayados de los apuntes originales
 \DeclareRobustCommand{\hl}[1]{\bgroup\markoverwith{\textcolor{oporesalta}{\rule[-0.45ex]{2pt}{2.3ex}}}\ULon{#1}}
-\newcommand{\opoimp}[1]{{\bfseries\color{oporojo}#1}}
-\newcommand{\opoterm}[1]{{\sffamily\bfseries\color{opoazul}#1}}
-\newcommand{\opocita}[1]{{\sffamily\bfseries\color{opomorado}#1}}
+% \textcolor conserva el espacio inicial del argumento (con \color suelto se pierde)
+\newcommand{\opoimp}[1]{\textcolor{oporojo}{\bfseries #1}}
+\newcommand{\opoterm}[1]{\textcolor{opoazul}{\sffamily\bfseries #1}}
+\newcommand{\opocita}[1]{\textcolor{opomorado}{\sffamily\bfseries #1}}
 \newtcbox{\opobadge}[1][oporojo]{on line,arc=2pt,colback=#1!12,colframe=#1,coltext=#1!90!black,boxrule=0.5pt,left=3pt,right=3pt,top=1pt,bottom=1pt,fontupper=\sffamily\scriptsize\bfseries}
 \providecommand{\st}[1]{\sout{#1}}
 \providecommand{\ul}[1]{\uline{#1}}
@@ -101,6 +102,11 @@
 \titleformat{\paragraph}[runin]{\let\hl\opo@hlplano\sffamily\normalsize\bfseries\color{opoazul}}{}{0pt}{}[.]
 \titlespacing*{\section}{0pt}{18pt}{10pt}
 \titlespacing*{\subsection}{0pt}{14pt}{6pt}
+% Un título nunca queda solo al pie de la página: necesita sitio para su primer bloque.
+\let\opo@section\section
+\let\opo@subsection\subsection
+\renewcommand{\section}{\Needspace{12\baselineskip}\opo@section}
+\renewcommand{\subsection}{\Needspace{10\baselineskip}\opo@subsection}
 
 % Una "parte" del tema (Resumen, Desarrollo, Test...) abre página; \opoparteinline no fuerza salto
 \providecommand{\opo@tema}{}
@@ -115,7 +121,7 @@
     \if\relax\detokenize{#3}\relax\else\par\smallskip{\sffamily\small\color{opoazulclaro} #3}\fi
   \end{tcolorbox}\medskip}
 \newcommand{\opoparte}[3][]{\clearpage\opo@cabeza{#1}{#2}{#3}}
-\newcommand{\opoparteinline}[3][]{\Needspace{10\baselineskip}\vspace{8pt}\opo@cabeza{#1}{#2}{#3}}
+\newcommand{\opoparteinline}[3][]{\Needspace{20\baselineskip}\vspace{8pt}\opo@cabeza{#1}{#2}{#3}}
 
 % ---------- Cabeceras ----------
 \pagestyle{fancy}
@@ -130,12 +136,37 @@
 \fancyfoot[R]{\sffamily\footnotesize\bfseries\color{opoazul}\thepage\ / \pageref*{LastPage}}
 
 % ---------- Cajas didácticas ----------
-\tcbset{opobase/.style={enhanced,breakable,arc=1.5mm,boxrule=0.4pt,borderline west={3.5pt}{0pt}{tcbcolframe},left=10pt,right=10pt,top=6pt,bottom=6pt,before skip=8pt,after skip=8pt,fonttitle=\sffamily\bfseries\small}}
-\newtcolorbox{clave}[1][Clave para el examen]{opobase,colback=opoambarclaro,colframe=opoambar,title={#1}}
-\newtcolorbox{definicion}[1][Definición]{opobase,colback=opoazulclaro,colframe=opoazul,title={#1}}
-\newtcolorbox{trampa}[1][Trampa habitual]{opobase,colback=oporojoclaro,colframe=oporojo,title={#1}}
-\newtcolorbox{recuerda}[1][Recuerda]{opobase,colback=opoverdeclaro,colframe=opoverde,title={#1}}
-\newtcolorbox{repaso}[1][Para memorizar]{opobase,colback=opomoradoclaro,colframe=opomorado,title={#1}}
+% Las fichas (<= 14 líneas) no se parten entre páginas: pasan enteras a la siguiente.
+\tcbset{opobase/.style={enhanced,unbreakable,arc=1.5mm,boxrule=0.4pt,borderline west={3.5pt}{0pt}{tcbcolframe},left=10pt,right=10pt,top=6pt,bottom=6pt,before skip=8pt,after skip=8pt,fonttitle=\sffamily\bfseries\small}}
+% Iconos vectoriales (blancos sobre la barra del título) para distinguir cada tipo de caja de un vistazo
+\newcommand{\opoicoclave}{\tikz[baseline=-0.2ex]\fill[white] (0.45em,0.85em) -- (0.85em,0.42em) -- (0.45em,0) -- (0.05em,0.42em) -- cycle;}
+\newcommand{\opoicoalerta}{\tikz[baseline=-0.2ex]{\fill[white] (0,0) -- (0.95em,0) -- (0.475em,0.85em) -- cycle;
+  \node[text=oporojo,font=\sffamily\tiny\bfseries,inner sep=0pt] at (0.475em,0.3em) {!};}}
+\newcommand{\opoicocheck}{\tikz[baseline=-0.2ex]\draw[white,line width=1.1pt,line cap=round,line join=round] (0,0.35em) -- (0.3em,0.05em) -- (0.85em,0.75em);}
+\newcommand{\opoicoinfo}{\tikz[baseline=-0.2ex]{\fill[white] (0.42em,0.42em) circle (0.45em);
+  \node[text=opoazul,font=\sffamily\tiny\bfseries,inner sep=0pt] at (0.42em,0.42em) {i};}}
+\newcommand{\opoicomemo}{\tikz[baseline=-0.2ex]\node[star,star points=5,star point ratio=2.3,fill=white,inner sep=0.17em] at (0.4em,0.4em) {};}
+\newtcolorbox{clave}[1][Clave para el examen]{opobase,colback=opoambarclaro,colframe=opoambar,title={\opoicoclave\hspace{5pt}#1}}
+\newtcolorbox{definicion}[1][Definición]{opobase,colback=opoazulclaro,colframe=opoazul,title={\opoicoinfo\hspace{5pt}#1}}
+\newtcolorbox{trampa}[1][Trampa habitual]{opobase,colback=oporojoclaro,colframe=oporojo,title={\opoicoalerta\hspace{5pt}#1}}
+\newtcolorbox{recuerda}[1][Recuerda]{opobase,colback=opoverdeclaro,colframe=opoverde,title={\opoicocheck\hspace{5pt}#1}}
+\newtcolorbox{repaso}[1][Para memorizar]{opobase,colback=opomoradoclaro,colframe=opomorado,title={\opoicomemo\hspace{5pt}#1}}
+\newtcolorbox{mnemotecnia}[1][Regla mnemotécnica]{opobase,colback=opomoradoclaro!70,colframe=opomorado,title={\opoicomemo\hspace{5pt}#1}}
+\newtcolorbox{ejemplo}[1][Ejemplo práctico]{enhanced,unbreakable,arc=1mm,colback=opogrisclaro!80,colframe=opoazul!40,boxrule=0.4pt,
+  borderline west={2.5pt}{0pt}{opoazul!65},title={\sffamily\scriptsize\bfseries #1},coltitle=opoazul,colbacktitle=opogrisclaro!80,
+  attach title to upper={\quad},left=9pt,right=9pt,top=5pt,bottom=5pt,before skip=6pt,after skip=6pt,fontupper=\small}
+\newcommand{\opoidea}[1]{\begin{tcolorbox}[enhanced,unbreakable,arc=1.5mm,colback=opoazulclaro!65,colframe=opoazul,boxrule=0pt,
+  borderline west={4pt}{0pt}{opoazul},left=10pt,right=10pt,top=7pt,bottom=7pt,before skip=6pt,after skip=8pt,
+  fontupper=\sffamily\normalsize\color{opoazul!95!black}]#1\end{tcolorbox}}
+% Tarjeta de autoevaluación: pregunta arriba y, tras la línea de puntos, la respuesta
+\newcommand{\opopregunta}[2]{\begin{tcolorbox}[enhanced,unbreakable,arc=1.5mm,colback=white,colframe=opoverde!70,boxrule=0.5pt,
+  borderline west={3.5pt}{0pt}{opoverde},colbacklower=opoverdeclaro!75,segmentation style={dashed,opoverde!60,line width=0.6pt},
+  left=10pt,right=10pt,top=6pt,bottom=6pt,before skip=8pt,after skip=8pt]
+  {\sffamily\scriptsize\bfseries\color{opoverde}INTENTA RESPONDER}\par\smallskip #1
+  \tcblower
+  {\sffamily\scriptsize\bfseries\color{opoverde}RESPUESTA}\par\smallskip #2\end{tcolorbox}}
+\newtcbox{\opoconv}[1][oporojo]{on line,arc=2pt,colback=#1,colframe=#1,coltext=white,boxrule=0pt,left=4pt,right=4pt,top=1.2pt,bottom=1.2pt,
+  fontupper=\sffamily\scriptsize\bfseries}
 \newcommand{\opoficha}[2]{\begin{tcolorbox}[enhanced,nobeforeafter,arc=1.5mm,colback=white,colframe=opoazul!60,borderline north={2.5pt}{0pt}{opoazul},boxrule=0.5pt,left=7pt,right=7pt,top=5pt,bottom=5pt]{\sffamily\footnotesize\bfseries\color{opoazul}#1}\par\smallskip{\small #2}\end{tcolorbox}}
 \newcommand{\opocompara}[4]{\begin{tcolorbox}[enhanced,sidebyside,sidebyside align=top,arc=1.5mm,colback=white,colframe=opoazul!50,boxrule=0.6pt,segmentation style={solid,opoazul!35,line width=0.8pt},left=8pt,right=8pt,top=6pt,bottom=6pt,before skip=8pt,after skip=8pt]{\sffamily\bfseries\color{opoazul}#1}\par\smallskip #2\tcblower{\sffamily\bfseries\color{opomorado}#3}\par\smallskip #4\end{tcolorbox}}
 \newtcolorbox{nota}[1][Nota]{opobase,colback=opogrisclaro,colframe=opogris,title={#1}}
@@ -176,7 +207,7 @@
   \fi
   \vfill
   \clearpage
-  {\hypersetup{linkcolor=black}\tableofcontents}
+  {\hypersetup{linkcolor=black}\let\hl\opo@hlplano\tableofcontents}
   \clearpage}
 
 % ---------- Listas, código, citas y tablas ----------

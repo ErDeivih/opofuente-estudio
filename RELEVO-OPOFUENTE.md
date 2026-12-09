@@ -165,6 +165,13 @@ La app pasó de explicaciones y volcados extensos a correcciones breves con prof
 
 [Auditoría de explicaciones](informes/auditoria-explicaciones-estudio.md) · [Lotes Hydrogen y Haiku](informes/revision-explicaciones-modelos) · [Cotejo de Constitución](informes/cotejo-constitucion/resumen.md) · [Incidencias que quedan fuera de práctica](datos/fondo/cotejo-hold.json)
 
+### Ronda del 9 de diciembre por la tarde: supuestos a 20, visor y exámenes en el temario
+
+1. **Supuestos.** Los 100 supuestos publican al menos 20 preguntas. [completar_supuestos.py](herramientas/completar_supuestos.py) añadió 561: 36 reservas oficiales no anuladas y 525 ampliaciones originales que la app marca como «Ampliación original del supuesto (no oficial)». Cada ampliación la redactó Hydrogen y la resolvieron a ciegas Haiku y Neon. Las ampliaciones nunca cuentan como clave oficial. Los supuestos del libro ADAMS son impresiones parciales de la fuente y por eso venían cortos. [probar_publicacion.py](herramientas/probar_publicacion.py) exige ahora 20 o más por supuesto.
+2. **Temario.** Las cajas no se parten entre páginas y los títulos no quedan al pie ([opo.sty](biblioteca/plantilla/opo.sty)). Se añadieron «Repaso de un vistazo», esquemas más claros, iconos y cajas nuevas. Neon verificó las fichas añadidas desde el bruto y quedaron 150.
+3. **Visor PDF.** Barra de scroll propia a la derecha y panel lateral con las preguntas que cayeron en las últimas siete convocatorias de TAI en la página que se lee ([examenes_en_temario.py](herramientas/examenes_en_temario.py), emparejamiento TF-IDF). Se descarga con el paquete del tema.
+4. **Pendiente de esa ronda.** La segunda pasada de huecos del bruto (806 candidatas en 45 temas) no terminó porque la cuota de Gemini se agotó unas 90 horas desde el 9 de diciembre a las 14:50. Al volver, relanzar [ampliar_temarios_modelos.py](biblioteca/herramientas/ampliar_temarios_modelos.py), después [verificar_ampliaciones_neon.py](biblioteca/herramientas/verificar_ampliaciones_neon.py) con `--aplicar` y reconstruir los PDF. Hasta entonces no se puede afirmar que no quede material de los apuntes sin colocar. Parte: `informes/seguimiento-deepseek/parte-supuestos-visor-examenes-2026-12-09.md`.
+
 ## 7. Arquitectura y archivos que deben usar los agentes
 
 | Ruta | Función |
@@ -195,7 +202,7 @@ La app pasó de explicaciones y volcados extensos a correcciones breves con prof
 
 - En el PC, abre [Abrir academia.bat](Abrir%20academia.bat). Usa `http://127.0.0.1:8765/app/estudio.html`. El lector con bandeja se abre desde [Abrir biblioteca.bat](Abrir%20biblioteca.bat) en `http://127.0.0.1:8768/biblioteca/lector/`.
 - El acceso privado por Tailscale está documentado en [ESTUDIO.md](ESTUDIO.md). La edición servida se genera en [publicacion/opofuente-estudio.zip](publicacion/opofuente-estudio.zip). Usa el ZIP y no el directorio de trabajo como raíz en el servidor. El servidor local que entrega el ZIP escucha en el puerto 8766. El lector editorial se ejecuta en el 8768.
-- Para Android, la [APK firmada](publicacion/opofuente-tablet.apk) se conecta al servicio privado de Wi-Fi del PC. [servir_tablet.py](herramientas/servir_tablet.py) con `--wifi` usa el puerto 8767 y la configuración de emparejamiento existente. La configuración, el certificado y la clave de firma están en el perfil local de Windows. Si cambia el PC que sirve la APK, revisar el emparejamiento y la firma. La construcción usa Java 17 y Android SDK 35. Dejar primero que se complete la descarga y comprobar en Inicio qué edición se activó.
+- Para Android, la [APK firmada](publicacion/opofuente-tablet.apk) se conecta al servicio privado de Wi-Fi del PC. [servir_tablet.py](herramientas/servir_tablet.py) con `--wifi` usa el puerto 8767 y la configuración de emparejamiento existente. La configuración, el certificado y la clave de firma están en el perfil local de Windows. Si cambia el PC que sirve la APK, revisar el emparejamiento y la firma. La construcción usa Java 17 y Android SDK 35. Dejar primero que se complete la descarga y comprobar en Inicio qué edición se activó. La APK fija el puerto 8767 (TCP y UDP). Si `servir_tablet.py --wifi` falla con WinError 10013, Windows tiene ese puerto en un rango reservado de Hyper-V (`netsh int ipv4 show excludedportrange protocol=tcp`, normalmente 8679-8778). Con administrador: `net stop winnat`, arrancar el servidor y `net start winnat`. Este equipo no tiene `adb` ni Android SDK, así que la verificación en la tablet la hace quien la tenga en la mano.
 - Para trasladar el historial, exportarlo desde **Mi progreso** en cada origen o dispositivo que lo tenga. Conservar la URL habitual cuando sea posible facilita que el navegador encuentre su IndexedDB. El ZIP de la academia contiene material de estudio, no el historial de David.
 
 Flujo ordinario de una publicación, desde la raíz y tras integrar los lotes. La construcción LaTeX se ejecuta cuando cambia un tema. La extracción e inventario se ejecutan según las fuentes que hayan cambiado.
@@ -205,9 +212,11 @@ python -B -X utf8 herramientas/publicar_estudio.py
 python -B -X utf8 herramientas/auditar_explicaciones_estudio.py
 python -B -X utf8 herramientas/probar_publicacion.py
 python -B -X utf8 -m pytest -q herramientas
-python -B -X utf8 herramientas/probar_descargas_tablet.py
 python -B -X utf8 herramientas/empaquetar_estudio.py --con-pdf
+python -B -X utf8 herramientas/probar_descargas_tablet.py
 ```
+
+Empaquetar va antes que la prueba de descargas porque esa prueba sirve el ZIP de `publicacion/`, no el directorio `app/`: con el orden contrario valida la edición anterior. Así se vio el 9 de diciembre que el ZIP no incluía el índice de exámenes del temario y que el service worker rechaza los ficheros de un paquete que no empiecen por `descarga-`.
 
 Para modificar referencias o lecturas usa [construir_temario.py](biblioteca/herramientas/construir_temario.py) y [construir_lecturas.py](biblioteca/herramientas/construir_lecturas.py). Consulta su código y las opciones del trabajo antes de recompilar. Python 3.12 es el intérprete comprobado en este PC. La prueba de navegador usa Playwright y Edge. La prueba de la APK en la tablet necesita ADB y, para inspeccionar el WebView, una compilación con depuración. Los comandos anteriores forman el flujo verificado de publicación. Varios scripts históricos con prefijo `_` o lotes numerados son utilidades puntuales de reconciliación.
 

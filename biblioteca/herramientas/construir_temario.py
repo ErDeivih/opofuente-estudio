@@ -209,10 +209,14 @@ def esquema(tex_fuentes: list[str]) -> str:
     unicos = unicos[:24]
     cajas = []
     for t, hijos in unicos:
+        if not hijos:  # sin subapartados: una ficha sencilla, sin barra de título vacía debajo
+            cajas.append(r"\begin{tcolorbox}[opobase,colback=opoazulclaro!45,colframe=opoazul,fontupper=\sffamily\footnotesize\bfseries\color{opoazul}]"
+                         + t + r"\end{tcolorbox}")
+            continue
         cuerpo = r"\begin{itemize}[leftmargin=*,nosep,label={\color{opoazul}\textbullet}]" + "".join(
-            r"\item " + h for h in hijos) + r"\end{itemize}" if hijos else r"\mbox{}"
+            r"\item " + h for h in hijos) + r"\end{itemize}"
         cajas.append(r"\begin{tcolorbox}[opobase,colback=opoazulclaro!45,colframe=opoazul,title={" + t +
-                     r"},breakable=false,halign title=flush left,fontupper=\sffamily\footnotesize]" + cuerpo + r"\end{tcolorbox}")
+                     r"},halign title=flush left,fontupper=\sffamily\footnotesize]" + cuerpo + r"\end{tcolorbox}")
     return (r"\begin{tcbraster}[raster columns=2,raster equal height=rows,raster column skip=4mm,raster row skip=3mm]"
             + "\n".join(cajas) + r"\end{tcbraster}")
 
@@ -445,11 +449,9 @@ def anteponer_repaso(tema, cuerpo, info):
     resumen = [
         r"\opoparte{Repaso de un vistazo}{}",
         r"\noindent\textbf{" + tex_escape(f"{tema['etiqueta']} · {tema['titulo_corto']}") + r"}\par\smallskip",
-        r"{\large\noindent " + tex_escape(ficha["summary"]) + r"\par}\medskip",
-        r"\begin{definicion}[Ejemplo]" + tex_escape(ficha["example"]) + r"\end{definicion}",
-        r"\noindent\textbf{Intenta responder}\par " + tex_escape(ficha["exercise"]),
-        r"\vspace{1.4em}",
-        r"\begin{recuerda}[Respuesta]" + tex_escape(ficha["answer"]) + r"\end{recuerda}",
+        r"\opoidea{" + tex_escape(ficha["summary"]) + r"}",
+        r"\begin{ejemplo}[Ejemplo]" + tex_escape(ficha["example"]) + r"\end{ejemplo}",
+        r"\opopregunta{" + tex_escape(ficha["exercise"]) + r"}{" + tex_escape(ficha["answer"]) + r"}",
     ]
     if ficha.get("caveat"):
         resumen.append(r"\noindent\textbf{Matiz de examen.} " + tex_escape(ficha["caveat"]))

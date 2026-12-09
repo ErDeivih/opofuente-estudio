@@ -649,6 +649,43 @@ else:
         if case["count"] != case["gradable"]:
             fail("casos", "%s tiene preguntas sin clave" % case["id"])
 
+short_cases = [(case["id"], case["count"]) for case in index["cases"] if 0 < case["count"] < 20]
+if short_cases:
+    fail("casos", "todos los supuestos deben traer al menos 20 preguntas: %s" % short_cases[:8])
+for case in published_cases:
+    for q in case["questions"]:
+        if q.get("proof") == "ampliacion" and (not q.get("ampliacion") or q.get("keyState") != "ampliacion"
+                                              or "no oficial" not in q.get("f", "") or type(q.get("c")) is not int
+                                              or not (q.get("x") or "").strip()):
+            fail("casos", "%s: una ampliación no está marcada como no oficial o carece de clave o explicación" % q["id"])
+            break
+
+exam_index_file = index.get("examenesFile")
+if not exam_index_file or not os.path.exists(os.path.join(OUT, exam_index_file)):
+    fail("exámenes en el temario", "falta el índice de preguntas de examen por página")
+else:
+    exam_index = json.load(open(os.path.join(OUT, exam_index_file), encoding="utf-8"))
+    topic_pages = {topic["id"]: topic["pages"] for topic in pdf_topics}
+    if sum(len(entries) for entries in exam_index.values()) < 400:
+        fail("exámenes en el temario", "hay menos de 400 preguntas de examen vinculadas a una página")
+    for topic_id, entries in exam_index.items():
+        if topic_id not in topic_pages or any(len(entry) != 5 or not 1 <= entry[0] <= topic_pages[topic_id]
+                                              or not entry[2] or not entry[3] for entry in entries):
+            fail("exámenes en el temario", "%s: entradas fuera del PDF o sin enunciado o respuesta" % topic_id)
+    pack = next((item for item in index["downloads"] if item["id"] == "tema-b4-t07"), None)
+    if not pack or "estudio-datos/" + exam_index_file not in pack["files"]:
+        fail("exámenes en el temario", "la descarga del tema no incluye el índice de preguntas de examen")
+
+# El service worker rechaza («Archivo de descarga inválido») todo fichero de un paquete cuyo nombre no
+# cumpla CHUNK o FIGURE; se leen sus patrones para que una publicación no pueda romper las descargas.
+worker_source = open(os.path.join(BASE, "app", "estudio-sw.mjs"), encoding="utf-8").read()
+worker_patterns = [re.compile(re.search(r"const %s = /(.+)/;" % name, worker_source).group(1)) for name in ("CHUNK", "FIGURE")]
+for item in index["downloads"]:
+    rejected = [path for path in item["files"] if not any(pattern.match(path) for pattern in worker_patterns)]
+    if rejected:
+        fail("descargas", "%s incluye ficheros que el service worker rechaza: %s" % (item["id"], rejected[:2]))
+        break
+
 cases_by_id = {entry["id"]: entry for entry in published_cases}
 collection = index.get("pdfCollection")
 if collection:
@@ -703,21 +740,22 @@ for case_id, expected in (("abierto-vit-2022-s1", 9), ("abierto-vit-2022-s2", 10
         fail("casos escritos", f"{case_id} debe publicar {expected} soluciones orientativas")
 
 for case_id, track, count in (
-    ("uah-tai-2026-operacion", "IV", 11),
-    ("uah-tai-2026-redes", "IV", 8),
-    ("uah-tai-2026-desarrollo", "III", 15),
+    # Los supuestos con menos de 20 preguntas se completan hasta 20 (ver completar_supuestos.py).
+    ("uah-tai-2026-operacion", "IV", 20),
+    ("uah-tai-2026-redes", "IV", 20),
+    ("uah-tai-2026-desarrollo", "III", 20),
     ("cartagena-c1-2026-ej3-oficina", "II + IV", 25),
     ("sup4-supuesto-04", "IV", 36),
     ("sup4-supuesto-05", "IV", 38),
     ("sup4-supuesto-09", "IV", 40),
     ("sup4-supuesto-15", "IV", 36),
     ("sup4-supuesto-17", "IV", 32), ("sup4-supuesto-18", "IV", 39),
-    ("pastilla-azul-practico-oficina", "IV", 19),
-    ("pastilla-amarilla-practicos-desarrollo", "III", 18),
-    ("pastilla-amarilla-practicos-sistemas", "IV", 18),
-    ("pastilla-negra-practicos-aplicacion", "III", 19),
+    ("pastilla-azul-practico-oficina", "IV", 20),
+    ("pastilla-amarilla-practicos-desarrollo", "III", 20),
+    ("pastilla-amarilla-practicos-sistemas", "IV", 20),
+    ("pastilla-negra-practicos-aplicacion", "III", 20),
     ("pastilla-negra-practicos-infraestructura", "IV", 20),
-    ("pastilla-violeta-practico-proyecto", "III", 15),
+    ("pastilla-violeta-practico-proyecto", "III", 20),
 ):
     case = cases_by_id.get(case_id, {})
     rows = case.get("questions", [])

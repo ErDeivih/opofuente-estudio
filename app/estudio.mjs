@@ -814,9 +814,11 @@ async function prepareCase(id, pack = undefined) {
     } catch { /* Almacenamiento bloqueado. */ }
     if (saved && !found.questions[saved.index]) saved = null;
     const themes = (guide?.topics ?? []).map(pdfTopicFor).filter(pdfAvailable);
+    const amplified = found.questions.filter(q => q.ampliacion).length;
     setMain("cases", heading(esc(displayCase(found))) + `
       <div class="case-workspace">
         <section class="panel"><h2>Enunciado</h2><div class="reading">${readingText(found.context)}</div>
+        ${amplified ? `<p class="muted case-amplified">${amplified} de las ${found.questions.length} preguntas son ampliaciones originales, no oficiales, que completan el supuesto.</p>` : ""}
         </section>
         <aside class="panel">${caseGuide(guide)}
           <label class="field case-notes">Tu planteamiento
@@ -1218,13 +1220,19 @@ function openPdf(topic, page = 1, { position, onClose, offset = 0 } = {}) {
   document.body.append(dialog);
   const viewer = dialog.querySelector("study-pdf");
   viewer.restorePosition(position);
-  viewer.configure({ title: topic.title, close: () => dialog.close() });
+  viewer.configure({ title: topic.title, close: () => dialog.close(),
+    exams: pdfTopicFor(topic.id)?.pdf === topic.pdf ? () => examsForTopic(topic) : undefined });
   dialog.addEventListener("close", () => {
     onClose?.(viewer.readingPosition());
     dialog.remove();
     focused?.focus();
   }, { once: true });
   dialog.showModal();
+}
+
+async function examsForTopic(topic) {
+  if (!directory.examenesFile) return [];
+  return (await json(directory.examenesFile))[topic.id] ?? [];
 }
 
 function pdfTopicFor(id) {
@@ -1306,7 +1314,7 @@ function bindQuestionPdf(q, auto = false, trigger = get("answer-pdf")) {
       const viewer = reader.querySelector("study-pdf");
       viewer.restorePosition(closedPosition);
       viewer.configure({
-        title: topic.title, closeId: "close-question-pdf",
+        title: topic.title, closeId: "close-question-pdf", exams: () => examsForTopic(topic),
         close: () => {
           closedPosition = clearQuestionPdf(readingState);
           if (session) { session.pdfClosed = true; session.pdfPinned = false; }
@@ -1863,7 +1871,7 @@ function answerBody(q, choice, compact = false, context) {
   const labels = { definitiva: "Clave definitiva del tribunal", provisional: "Clave provisional",
     cotejada_fuente: "Clave cotejada con fuente", fuente: "Clave de la fuente", propuesta: "Respuesta propuesta",
     oficial_sin_etiqueta: "Evidencia heredada, sin plantilla", "sin verificar": "Clave sin verificar", oficial: "Clave oficial",
-    practica: "Ejercicio de práctica" };
+    practica: "Ejercicio de práctica", ampliacion: "Ampliación original del supuesto (no oficial)" };
   const editorial = q.exam && directory.exams.some(exam => exam.id === q.exam && exam.keyOrigin === "editorial");
   const proof = q.collectionAuthor === "haddouche" ? "Clave del autor · Ismail Haddouche" :
     editorial && q.keyState === "cotejada_fuente" ? "Solucionario editorial cotejado" :

@@ -31,6 +31,9 @@ def build_downloads(root, chunk, directory, questions, cases, open_cases, theory
         file = chunk(basename, payload)
         referenced = sorted(set(FIGURE.findall(json.dumps(payload, ensure_ascii=False))) & figures)
         files = {f"estudio-datos/{file}": (root / "app" / "estudio-datos" / file).stat().st_size}
+        if kind == "tema" and directory.get("examenesFile"):
+            exams_file = directory["examenesFile"]
+            files[f"estudio-datos/{exams_file}"] = (root / "app" / "estudio-datos" / exams_file).stat().st_size
         for name in referenced:
             files[f"estudio-datos/figuras/{name}"] = (root / "app" / "estudio-datos" / "figuras" / name).stat().st_size
         if collection:

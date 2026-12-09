@@ -149,6 +149,28 @@ def incorporar_practica_por_tema(preguntas, temas, raiz, load, options_valid, ke
     return incorporadas
 
 
+def completar_casos(casos, root, load, options_valid, key_valid):
+    """Añade a cada supuesto las reservas oficiales y las ampliaciones de `completar_supuestos.py`."""
+    archivo = root / "datos" / "estudio-supuestos-completados.json"
+    if not archivo.is_file():
+        return 0
+    por_id = {caso["id"]: caso for caso in casos}
+    total = 0
+    for identificador, filas in load(archivo).items():
+        caso = por_id.get(identificador)
+        if not caso:
+            continue
+        presentes = {q["id"] for q in caso["questions"]}
+        for fila in filas:
+            if fila["id"] in presentes:
+                continue
+            if not options_valid(fila) or not key_valid(fila.get("c")) or not fila.get("x"):
+                raise ValueError(f"Pregunta completada inválida: {fila.get('id')}")
+            caso["questions"].append(fila)
+            total += 1
+    return total
+
+
 def ampliar_casos(casos, preguntas, root, load, options_valid, key_valid):
     indice = defaultdict(list)
     fuentes = root / "datos" / "fondo" / "aportes" / "examenes"

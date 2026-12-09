@@ -67,6 +67,7 @@ def marcar_docx(origen: Path, destino: Path) -> dict:
 
 
 def titulo_plano(linea: str) -> str:
+    linea = re.sub(r"\s*\\label\{[^}]*\}\s*$", "", linea)  # el identificador no es parte del título
     corto = re.match(r"\\\w+\*?\[(.*?)\]\{", linea)
     if corto:
         return corto.group(1)
@@ -107,6 +108,8 @@ def convertir_bloque(bloque: str, docx: Path, trabajo: Path) -> dict[str, str]:
     tex = arreglar_imagenes(limpiar_unicode(salida.stdout), DESTINO, DESTINO / "conv")
     for centinela, macro in CENTINELAS.items():
         tex = tex.replace(centinela, macro)
+    # los runs de Word no siempre llevan el espacio tras el punto: «2026.\opoimp{La» pasa a «2026. \opoimp{La»
+    tex = re.sub(r"([.;:,])(\\(?:opoimp|hl)\{)(?=[A-ZÁÉÍÓÚÑ])", r"\1 \2", tex)
     partes: dict[str, list[str]] = {}
     actual = None
     buf: list[str] = []
@@ -168,10 +171,14 @@ def fragmentos_rojos(tex: str) -> list[tuple[str, str]]:
             while j < len(linea) and nivel:
                 nivel += {"{": 1, "}": -1}.get(linea[j], 0) if linea[j - 1] != "\\" else 0
                 j += 1
-            texto = linea[i + len("\\opoimp{"):j - 1].strip()
+            bruto = linea[i + len("\\opoimp{"):j - 1]
+            texto = bruto.strip()
             # el rojo a veces empieza a mitad de palabra («A» + «rtículo»): se recupera la parte anterior
             if (inicio := re.search(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+$", linea[:i])) and texto[:1].isalpha():
                 texto = inicio.group(0) + texto
+            # y a veces termina a mitad de palabra («agruparl» + «os»): se recupera la parte posterior
+            if bruto[-1:].isalpha() and (fin := re.match(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+", linea[j:])):
+                texto += fin.group(0)
             i = j
             plano = norm(re.sub(r"\\[a-zA-Z]+", "", texto))
             if aporta_contenido(plano) and plano not in vistos:

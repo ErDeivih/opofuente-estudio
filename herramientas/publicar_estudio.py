@@ -11,12 +11,13 @@ import re
 import unicodedata
 
 from biblioteca_estudio import library_material
-from academia_material import ampliar_casos, coleccion_pdf, incorporar_practica_por_tema, temas_pdf
+from academia_material import ampliar_casos, coleccion_pdf, completar_casos, incorporar_practica_por_tema, temas_pdf
 from cobertura_pdf import asignar_pdf
 from explicaciones_revision import aplicar_revision
 from descargas_estudio import build_downloads
 from importar_haddouche import import_collection
 from sugerir_paginas import suggest_pages
+from examenes_en_temario import examenes_en_temario
 
 ROOT = Path(__file__).resolve().parents[1]
 D = ROOT / "datos"
@@ -1050,6 +1051,10 @@ def main():
     repository, repository_cases, repository_figures, repo_report = import_collection(
         ROOT, OUT, chunk, atomic_json, signature, normalize, questions, cases, edits)
     cases.extend(repository_cases)
+    completadas = completar_casos(cases, ROOT, load, options_valid, key_valid)
+    corto = sorted(c["id"] for c in cases if 0 < len(c["questions"]) < 20)
+    if corto:
+        issues["supuestos_con_menos_de_20_preguntas"] = corto
     if repo_report:
         atomic_json(ROOT / "informes" / "aporte-haddouche.json", encode(repo_report))
         for tid, meta in repository["topics"].items():
@@ -1107,6 +1112,7 @@ def main():
     previous_topics = [q.get("t") for q in test_rows]
     pdf_coverage, pdf_pending = asignar_pdf(test_rows, case_rows, catalogo_pdf, signature, normalize)
     suggest_pages(ROOT, catalogo_pdf, [*test_rows, *case_rows], normalize)
+    examenes_temario = examenes_en_temario(ROOT, catalogo_pdf, [*test_rows, *case_rows], normalize)
     for kind, bank_rows in (("tests", test_rows), ("supuestos", case_rows)):
         pdf_coverage[kind]["pagina_sugerida"] = sum("pdfHint" in q for q in bank_rows)
     for old, q in zip(previous_topics, test_rows):
@@ -1245,6 +1251,9 @@ def main():
                        "solutionCount": sum(bool(row["solution"]) for row in case["questions"])} for case in open_cases],
         "theoryFile": chunk("temario", topics | concept_notes | {s["id"]: s for ss in sections.values() for s in ss}),
         "pdfTopics": catalogo_pdf,
+        # El nombre empieza por «descarga-» porque el service worker solo admite en un paquete
+        # los ficheros que siguen ese patrón (estudio-sw.mjs, CHUNK).
+        "examenesFile": chunk("descarga-examenes-temario", examenes_temario) if examenes_temario else None,
         "pdfCollection": coleccion_pdf(ROOT, load),
         "repositoryCollection": repository,
         "pdfBase": "../biblioteca/",
@@ -1260,7 +1269,8 @@ def main():
     directory["downloads"] = build_downloads(ROOT, chunk, directory, questions, cases, open_cases,
                                              topics | concept_notes | {s["id"]: s for ss in sections.values() for s in ss})
     atomic_json(OUT / "indice.json", encode(directory))
-    keep = {"indice.json", directory.get("caseFile"), directory.get("theoryFile"), directory.get("openFile")}
+    keep = {"indice.json", directory.get("caseFile"), directory.get("theoryFile"), directory.get("openFile"),
+            directory.get("examenesFile")}
     keep.update(block.get("file") for block in directory.get("blocks") or [])
     keep.update((directory.get("materialFiles") or {}).values())
     keep.update(item["file"] for item in repository.get("topics", {}).values())

@@ -26,6 +26,7 @@ def main():
     index = OUT / "indice.json"
     manifest = load(index)
     names = [name for name in (manifest["caseFile"], manifest["theoryFile"], manifest.get("openFile"),
+             manifest.get("examenesFile"),
              *(b["file"] for b in manifest["blocks"]), *manifest.get("materialFiles", {}).values()) if name]
     names.extend(pack["file"] for pack in manifest.get("downloads", []))
     names.extend(item["file"] for item in manifest.get("repositoryCollection", {}).get("topics", {}).values())

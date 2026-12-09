@@ -67,6 +67,7 @@ class StudyPdf extends HTMLElement {
       <button type="submit" data-pdf-go class="sr-only" tabindex="-1" disabled>Ir</button>
       <button type="button" data-next aria-label="Página siguiente">›</button>
       <output aria-live="polite">Cargando…</output>
+      <button type="button" data-exams class="pdf-exams-toggle" aria-pressed="false" title="Preguntas de examen de este apartado" hidden>Examen<span data-exam-count></span></button>
       <button type="button" data-search aria-label="Buscar en el PDF" title="Buscar en el PDF">⌕</button>
       <details class="pdf-menu"><summary aria-label="Opciones del PDF" title="Opciones del PDF">⋯</summary><div>
         <select data-outline aria-label="Índice del PDF" hidden><option value="">Índice</option></select>
@@ -86,8 +87,19 @@ class StudyPdf extends HTMLElement {
         <button type="button" data-close-find>Cerrar</button>
       </form>
       <div class="pdf-results"><p role="status"></p><select aria-label="Coincidencias del PDF" hidden></select></div>
-    </section></div><div class="pdf-paper" tabindex="0" aria-label="Página del documento. Toca para mostrar los controles"><p>Cargando PDF…</p></div>`;
+    </section></div><div class="pdf-paper" tabindex="0" aria-label="Página del documento. Toca para mostrar los controles"><p>Cargando PDF…</p></div>
+    <div class="pdf-rail" role="scrollbar" aria-orientation="vertical" aria-label="Posición en el documento" tabindex="0" hidden>
+      <span class="pdf-rail-thumb"></span><output class="pdf-rail-label" aria-hidden="true"></output></div>
+    <aside class="pdf-exams" aria-label="Preguntas de examen de las últimas convocatorias" hidden></aside>`;
     this.paper = this.querySelector(".pdf-paper");
+    this.rail = this.querySelector(".pdf-rail");
+    this.thumb = this.rail.querySelector(".pdf-rail-thumb");
+    this.railLabel = this.rail.querySelector(".pdf-rail-label");
+    this.examPanel = this.querySelector(".pdf-exams");
+    this.examButton = this.querySelector("[data-exams]");
+    this.bindRail();
+    this.examButton.onclick = () => this.toggleExams();
+    this.addEventListener("pdf-page", () => this.renderExams());
     this.input = this.querySelector("input");
     this.output = this.querySelector("output");
     this.back = this.querySelector("[data-back]");
@@ -164,6 +176,7 @@ class StudyPdf extends HTMLElement {
         else this.showControls(true);
       }
       this.controlScroll = top;
+      this.syncRail();
       if (!this.stack || this.pinching || this.pendingScroll) return;
       this.pendingScroll = requestAnimationFrame(() => { this.pendingScroll = 0; this.visiblePages(); });
     });
@@ -191,6 +204,7 @@ class StudyPdf extends HTMLElement {
     });
     this.updateControls();
     this.observer = new ResizeObserver(() => {
+      this.syncRail();
       const width = this.paper.clientWidth;
       if (this.document && this.ratio && width && Math.abs(width - this.width) > 2) {
         if (this.stack) this.resizePages(this.zoom, this.anchorAt(0, 0));
@@ -207,16 +221,117 @@ class StudyPdf extends HTMLElement {
     this.toolbar.inert = !visible;
   }
 
-  configure({ title, close, expand, section, overview, closeId }) {
+  configure({ title, close, expand, section, overview, closeId, exams }) {
     this.setAttribute("aria-label", title);
     const closeButton = this.querySelector("[data-close]");
     if (closeId) closeButton.id = closeId;
     closeButton.onclick = close;
+    if (exams) this.loadExams(exams);
     for (const [name, action] of [["expand", expand], ["section", section], ["overview", overview]]) {
       if (!action) continue;
       const control = this.querySelector(`[data-${name}]`);
       control.hidden = false;
       control.onclick = () => { this.menu.open = false; action(); };
+    }
+  }
+
+  bindRail() {
+    const rail = this.rail;
+    let drag = null;
+    const range = () => {
+      const max = this.paper.scrollHeight - this.paper.clientHeight;
+      const size = this.thumb.offsetHeight;
+      return { max, size, travel: Math.max(1, rail.clientHeight - size) };
+    };
+    const move = event => {
+      if (!drag) return;
+      const { max, travel } = range();
+      const fraction = Math.min(1, Math.max(0, (event.clientY - rail.getBoundingClientRect().top - drag.grab) / travel));
+      this.paper.scrollTop = fraction * max;
+      this.railLabel.textContent = this.document ? `p. ${this.page} / ${this.document.numPages}` : "";
+      this.railLabel.style.top = `${fraction * travel + range().size / 2}px`;
+    };
+    rail.addEventListener("pointerdown", event => {
+      if (event.button > 0 || !this.document) return;
+      event.preventDefault();
+      const { size } = range();
+      const thumb = this.thumb.getBoundingClientRect();
+      const onThumb = event.clientY >= thumb.top && event.clientY <= thumb.bottom;
+      drag = { grab: onThumb ? event.clientY - thumb.top : size / 2 };
+      rail.setPointerCapture(event.pointerId);
+      rail.dataset.dragging = "";
+      move(event);
+    });
+    rail.addEventListener("pointermove", move);
+    for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) rail.addEventListener(name, () => {
+      drag = null;
+      delete rail.dataset.dragging;
+    });
+    rail.addEventListener("keydown", event => {
+      const step = { ArrowUp: -80, ArrowDown: 80, PageUp: -this.paper.clientHeight * .9, PageDown: this.paper.clientHeight * .9 }[event.key];
+      if (step !== undefined) this.paper.scrollBy({ top: step });
+      else if (event.key === "Home") this.paper.scrollTop = 0;
+      else if (event.key === "End") this.paper.scrollTop = this.paper.scrollHeight;
+      else return;
+      event.preventDefault();
+    });
+  }
+
+  syncRail() {
+    const max = this.paper.scrollHeight - this.paper.clientHeight;
+    const track = this.rail.clientHeight;
+    const visible = Boolean(this.document) && max > 8;
+    this.rail.hidden = !visible;
+    if (!visible) return;
+    const size = Math.min(track, Math.max(48, track * this.paper.clientHeight / this.paper.scrollHeight));
+    this.thumb.style.height = `${size}px`;
+    this.thumb.style.transform = `translateY(${(track - size) * Math.min(1, Math.max(0, this.paper.scrollTop / max))}px)`;
+    this.rail.setAttribute("aria-valuemin", "1");
+    this.rail.setAttribute("aria-valuemax", this.document.numPages);
+    this.rail.setAttribute("aria-valuenow", this.page);
+  }
+
+  async loadExams(source) {
+    try {
+      this.examEntries = (await source()) ?? [];
+    } catch {
+      this.examEntries = [];
+    }
+    if (!this.isConnected) return;
+    this.examButton.hidden = !this.examEntries.length;
+    this.renderExams();
+  }
+
+  toggleExams(open = this.examPanel.hidden) {
+    this.examPanel.hidden = !open;
+    this.toggleAttribute("data-exams-open", open);
+    this.examButton.setAttribute("aria-pressed", String(open));
+    this.renderExams();
+    if (open) this.examPanel.focus({ preventScroll: true });
+  }
+
+  renderExams() {
+    const entries = this.examEntries;
+    if (!entries?.length) return;
+    const page = this.page;
+    const here = entries.filter(entry => entry[0] === page);
+    const count = this.examButton.querySelector("[data-exam-count]");
+    count.textContent = here.length ? String(here.length) : "";
+    this.examButton.toggleAttribute("data-has-exams", here.length > 0);
+    if (this.examPanel.hidden) return;
+    const pages = [...new Set(entries.map(entry => entry[0]))];
+    const before = pages.filter(number => number < page).at(-1);
+    const after = pages.find(number => number > page);
+    const escape = value => String(value).replace(/[&<>"]/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[character]);
+    this.examPanel.tabIndex = -1;
+    this.examPanel.innerHTML = `<header><strong>En examen · p. ${page}</strong>
+      <span><button type="button" data-exam-page="${before ?? ""}" aria-label="Página anterior con preguntas de examen" ${before ? "" : "disabled"}>‹</button>
+      <button type="button" data-exam-page="${after ?? ""}" aria-label="Página siguiente con preguntas de examen" ${after ? "" : "disabled"}>›</button></span></header>
+      ${here.length ? `<ul>${here.map(([, label, stem, answer]) => `<li><span class="exam-tag">${escape(label)}</span>
+        <p>${escape(stem)}</p><p class="exam-answer"><b>Resp.</b> ${escape(answer)}</p></li>`).join("")}</ul>`
+        : `<p class="exam-empty">Sin preguntas de las últimas convocatorias en esta página.${before || after ? " Usa ‹ y › para ir a la página anterior o siguiente que sí las tiene." : ""}</p>`}`;
+    for (const control of this.examPanel.querySelectorAll("[data-exam-page]")) {
+      control.onclick = () => this.go(Number(control.dataset.examPage));
     }
   }
 
@@ -431,6 +546,7 @@ class StudyPdf extends HTMLElement {
       if (document.activeElement !== this.input) this.input.value = this.page;
       this.output.textContent = `/ ${total}`;
     }
+    this.syncRail();
   }
 
   switchLayout(position) {
