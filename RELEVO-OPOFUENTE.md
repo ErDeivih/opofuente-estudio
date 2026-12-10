@@ -278,3 +278,10 @@ Guardar en un Markdown propio el periodo de trabajo, corte del índice, alcance,
 - Teoría ADAMS: tres agentes Haiku verificaron las filas ausente/parcial/dudoso de los inventarios (`encargo-3/aplicado-bloque*.json`; 56 `falta` aplicadas en 24 temas, con respaldos en `ejecuciones/respaldo-tex/adams-teoria-2026-12-10/`). Revisados los diffs; corregido a mano: antecedentes constitucionales (el agente había escrito «Primera República, 1869» y «Estatutos»), y DaaS anotado como «Database» en el libro y «Desktop» en el uso habitual. El inventario se equivocaba en PMBOK (no estaba en el tema).
 - Pendiente por OCR ilegible (no añadido): CIDF/AusCERT, FreeCooling, ECB/OFB/Feistel, COMSEC/SIGSEC/ISS, RFC de RTSP, tabla de nueves, características «consensuada», leyes de transferencia y las trece características de Atkinson.
 - Tablet probada por USB (Xiaomi 1200×1920, APK 1.4.1): navegación en cuadrícula también dentro de tests/supuestos, supuestos ADAMS nuevos, temario y PDF en modo avión.
+
+## Verificación final del 10 de diciembre (noche)
+
+- Servidor local reiniciado y flujos recorridos en el navegador: Test rápido (responder, explicación, siguiente, resultados), Supuestos (enunciado, preguntas), Temario (visor PDF), Tests, Repaso, Simulacros, Convocatorias, Qué estudiar, Descargas y Mi progreso. Sin errores de consola ni desbordes horizontales.
+- `probar_publicacion.py`: `"problems": []`.
+- Tablet desconectada al terminar la ronda; la última comprobación en dispositivo es la del APK 1.4.1 (ya instalado). Si se vuelve a tocar el shell: ZIP primero, APK después.
+- Lista cerrada de fotos pendientes: `informes/fotos-que-necesito.md` (local, no se publica). 11 tomas imprescindibles, 9 preguntas de supuesto desbloqueables con foto; el resto de preguntas apartadas lo están por errores del libro, no por falta de foto.
