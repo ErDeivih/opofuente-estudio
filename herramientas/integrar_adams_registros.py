@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 from collections import Counter
 import shutil
 import sys
@@ -34,7 +33,6 @@ BASE = RAIZ / "informes" / "adams-transcripcion"
 DESTINO = RAIZ / "datos" / "fondo" / "aportes" / "examenes"
 PREVIOS = BASE / "registros-previos"
 
-REMITE_A_LETRA = re.compile(r"(?<![\w.(])[a-dA-D]\)\s*(?:y|e|o|ni|,)\s*[a-dA-D]\)")
 
 LOTES = {
     "sup3": {"bloque": "b3", "tomo": "Desarrollo de sistemas", "etiqueta": "ADAMS Desarrollo"},
@@ -53,8 +51,6 @@ def motivo_retencion(pregunta, solucion, explicacion, desacuerdo, adjudicacion) 
         return "El solucionario no da una letra legible para esta pregunta."
     if len(pregunta["o"]) != 4:
         return "La transcripción no recoge las cuatro opciones."
-    if any(REMITE_A_LETRA.search(opcion) for opcion in pregunta["o"]):
-        return "Una opción remite a otras por su letra («a) y b)») y se rompería al barajar las opciones."
     letra = LETRAS.index(solucion["letra"].lower())
     texto = solucion.get("texto", "")
     if texto and parecido(texto, pregunta["o"][letra]) < UMBRAL_TEXTO:

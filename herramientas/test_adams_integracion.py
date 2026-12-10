@@ -164,18 +164,17 @@ def test_una_pregunta_adjudicada_sin_tema_hereda_el_mas_frecuente_del_supuesto(l
     assert por_numero[6]["topic"] == "b3-t02"
 
 
-def test_una_opcion_que_remite_a_otras_por_su_letra_se_aparta(lote):
+def test_una_opcion_que_remite_a_otras_por_su_letra_sigue_siendo_jugable(lote):
+    # La app presenta las opciones en el orden impreso del libro (solo baraja el orden
+    # de las preguntas), de modo que «a) y b)» sigue apuntando a las mismas opciones.
     datos = transcripcion()
     datos["preguntas"][1]["o"][2] = "Son correctas a) y b)"
     escribir(lote / "sup3" / "01.json", datos)
     escribir(lote / "explicaciones" / "sup3" / "01.json", explicaciones())
     registro, nota = integrar.construir("sup3", 1, False)
     por_numero = {q["number"]: q for q in registro["questions"]}
-    assert "letra" in por_numero[2]["evidence"]["hold_reason"] and "c" not in por_numero[2]
-    # Un texto normal con paréntesis o la letra suelta no es una remisión.
-    assert not integrar.REMITE_A_LETRA.search("Usar la opción a (ver tabla) y el apartado b")
-    assert not integrar.REMITE_A_LETRA.search("printf(\"%d\", f(a)) y g(b)")
-    assert nota == "39 jugables, 1 apartadas"
+    assert "hold_reason" not in por_numero[2].get("evidence", {})
+    assert nota == "40 jugables, 0 apartadas"
 
 
 def test_la_adjudicacion_retenida_no_se_publica(lote):
