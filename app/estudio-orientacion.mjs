@@ -110,8 +110,15 @@ export function explanationBlocks(text, compact) {
   const paragraph = prose.lastIndexOf("\n\n", limit);
   let cut = paragraph > 40 ? paragraph : 0;
   if (!cut && sentenceParser) {
-    for (const { index, segment } of sentenceParser.segment(prose)) {
-      const end = index + segment.length;
+    const segments = Array.from(sentenceParser.segment(prose), ({ index, segment }) => ({ index, end: index + segment.length }));
+    // Un punto tras una abreviatura ("art.", "apdo.") o antes de una cifra o minúscula no cierra la frase.
+    const abbreviation = /(?:^|[\s(«"*_])(?:arts?|apdos?|apdo|núm|núms|nº|n\.º|cap|caps|disp|pág|págs|pp?|vs|etc|ej|sec|secc|párr|inc|fig|vol|tít|ss|sr|sra|dr|dra|excmo|aprox|máx|mín|c\.p|a\.c|d\.c)\.[*_)»"]*\s*$/iu;
+    for (let i = 0; i < segments.length; i += 1) {
+      const { end } = segments[i];
+      const next = prose.slice(end, end + 3).replace(/^[\s*_(«"]+/u, "");
+      const closed = /[.!?…:][*_)\]»"”’]*\s*$/u.test(prose.slice(segments[i].index, end));
+      const open = !closed || abbreviation.test(prose.slice(0, end)) || (next && /^[\p{Ll}\p{N}]/u.test(next));
+      if (open && end < prose.length) continue;
       if (cut && end > limit) break;
       cut = end;
     }

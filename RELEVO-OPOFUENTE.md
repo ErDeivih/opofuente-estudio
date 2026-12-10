@@ -285,3 +285,8 @@ Guardar en un Markdown propio el periodo de trabajo, corte del índice, alcance,
 - `probar_publicacion.py`: `"problems": []`.
 - Tablet desconectada al terminar la ronda; la última comprobación en dispositivo es la del APK 1.4.1 (ya instalado). Si se vuelve a tocar el shell: ZIP primero, APK después.
 - Lista cerrada de fotos pendientes: `informes/fotos-que-necesito.md` (local, no se publica). 11 tomas imprescindibles, 9 preguntas de supuesto desbloqueables con foto; el resto de preguntas apartadas lo están por errores del libro, no por falta de foto.
+
+### Tablet 1.4.2 (10 dic, noche)
+- Corregido: `explanationBlocks` (estudio-orientacion.mjs) cortaba la explicación tras "art." y dejaba la tarjeta a media frase. Ahora no corta tras abreviaturas, ni antes de cifra o minúscula, ni sin signo de cierre. Revisado con las 16.883 explicaciones del banco.
+- Corregido: contraste del subtítulo del panel "Estudio" (`.hero .muted`).
+- APK 1.4.2 (versionCode 10) instalado y comprobado en la tablet real en vertical.
