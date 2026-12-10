@@ -3,6 +3,9 @@ from collections import defaultdict
 import re
 import unicodedata
 
+# Supuestos de los dos tomos ADAMS: Desarrollo de sistemas (III) y Sistemas y comunicaciones (IV).
+PREFIJOS_ADAMS = ("sup3-supuesto-", "sup4-supuesto-")
+
 
 def texto_normalizado(texto):
     texto = texto.translate(str.maketrans({"﴾": "(", "﴿": ")"}))
@@ -158,7 +161,8 @@ def completar_casos(casos, root, load, options_valid, key_valid):
     total = 0
     for identificador, filas in load(archivo).items():
         caso = por_id.get(identificador)
-        if not caso:
+        if not caso or caso.get("complete"):
+            # Un supuesto cotejado con sus 40 posiciones no necesita ampliaciones redactadas.
             continue
         presentes = {q["id"] for q in caso["questions"]}
         for fila in filas:
@@ -185,7 +189,7 @@ def ampliar_casos(casos, preguntas, root, load, options_valid, key_valid):
     for preguntas_bloque in preguntas.values():
         for q in preguntas_bloque:
             examen = q.get("exam", "")
-            if (examen in agrupados or examen.startswith("sup4-supuesto-")) and q.get("context") and key_valid(q.get("c")):
+            if (examen in agrupados or examen.startswith(PREFIJOS_ADAMS)) and q.get("context") and key_valid(q.get("c")):
                 indice[examen].append(q)
     for identificador, items in sorted(indice.items()):
         if identificador in agrupados:
@@ -234,8 +238,12 @@ def ampliar_casos(casos, preguntas, root, load, options_valid, key_valid):
                      if q.get("number") and (key_valid(q.get("c")) or (q.get("evidence") or {}).get("hold_reason"))}
         cotejado_completo = numeradas == set(range(1, 41))
         excluidas = sum(bool((q.get("evidence") or {}).get("hold_reason")) for q in record.get("questions", []))
+        desarrollo = identificador.startswith("sup3-supuesto-")
         casos.append({
-            "id": identificador, "title": titulo, "context": contexto, "category": "ADAMS · Sistemas y comunicaciones",
+            "id": identificador, "title": titulo, "context": contexto,
+            "category": "ADAMS · Desarrollo de sistemas" if desarrollo else "ADAMS · Sistemas y comunicaciones",
+            **({"route": "III"} if desarrollo else {}),
+            "complete": cotejado_completo,
             "partial": len(items) < 39 and not cotejado_completo,
             **({"excluded": excluidas} if cotejado_completo and excluidas else {}),
             "questions": [

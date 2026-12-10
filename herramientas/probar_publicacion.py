@@ -360,18 +360,20 @@ for key in ("theoryFile", "caseFile"):
     path = os.path.join(OUT, index[key])
     if not os.path.exists(path):
         fail("índice", "falta %s" % key)
-case12 = next((case for case in index.get("cases") or [] if case["id"] == "sup-foto-12"), None)
+case12 = next((case for case in index.get("cases") or [] if case["id"] == "sup4-supuesto-12"), None)
 if not case12:
-    fail("casos", "falta el supuesto fotografiado 12")
-elif case12["count"] != 23 or case12["gradable"] != 23:
+    fail("casos", "falta el supuesto 12 de Sistemas")
+elif case12["count"] < 30 or case12["count"] != case12["gradable"]:
     fail("casos", "el supuesto 12 tiene %s preguntas y %s corregibles" % (case12["count"], case12["gradable"]))
 else:
     case_rows = json.load(open(os.path.join(OUT, index["caseFile"]), encoding="utf-8"))
-    sup12 = next((case for case in case_rows if case["id"] == "sup-foto-12"), None)
+    sup12 = next((case for case in case_rows if case["id"] == "sup4-supuesto-12"), None)
     if not sup12 or len(sup12["context"]) < 300:
         fail("casos", "el supuesto 12 no publica su contexto")
     elif any(not (q.get("x") or "").strip() for q in sup12["questions"]):
         fail("casos", "el supuesto 12 tiene preguntas sin explicación")
+    if any(case["id"] == "sup-foto-12" for case in index.get("cases") or []):
+        fail("casos", "sup-foto-12 debe quedar sustituido por el supuesto completo sup4-supuesto-12")
 
 if len(index.get("cases") or []) < 5:
     fail("casos", "se esperaban al menos cinco supuestos publicados")
@@ -636,18 +638,36 @@ for exam_id, expected, options_expected in (("cyl-soporte-2025-promo-ej1", 60, 3
 
 photo_cases = [case for case in index["cases"] if case["id"].startswith("sup-foto-")]
 published_cases = json.load(open(os.path.join(OUT, index["caseFile"]), encoding="utf-8"))
-if len(photo_cases) < 7:
-    fail("casos", "se esperaban al menos siete supuestos fotografiados publicados")
-else:
-    for case in photo_cases:
-        row = next((item for item in published_cases if item["id"] == case["id"]), None)
-        if not row or not row.get("context"):
-            fail("casos", "%s no publica contexto" % case["id"])
+# Un supuesto fotografiado suelto solo sobrevive mientras su equivalente completo de ADAMS no esté integrado.
+for case in photo_cases:
+    row = next((item for item in published_cases if item["id"] == case["id"]), None)
+    if not row or not row.get("context"):
+        fail("casos", "%s no publica contexto" % case["id"])
+        continue
+    if any(not (q.get("x") or "").strip() for q in row["questions"]):
+        fail("casos", "%s tiene preguntas sin explicación" % case["id"])
+    if case["count"] != case["gradable"]:
+        fail("casos", "%s tiene preguntas sin clave" % case["id"])
+
+# Los 40 supuestos de ADAMS (20 de Desarrollo y 20 de Sistemas) traen sus 40 preguntas numeradas: las jugables
+# se publican con clave y explicación y las demás se cuentan como apartadas, nunca desaparecen en silencio.
+for prefix, label in (("sup3-supuesto-", "Desarrollo"), ("sup4-supuesto-", "Sistemas")):
+    for number in range(1, 21):
+        case_id = "%s%02d" % (prefix, number)
+        summary = next((case for case in index["cases"] if case["id"] == case_id), None)
+        row = next((item for item in published_cases if item["id"] == case_id), None)
+        if not summary or not row:
+            fail("ADAMS", "falta el supuesto %s de %s (%s)" % (number, label, case_id))
             continue
+        if not row.get("context"):
+            fail("ADAMS", "%s no publica contexto" % case_id)
         if any(not (q.get("x") or "").strip() for q in row["questions"]):
-            fail("casos", "%s tiene preguntas sin explicación" % case["id"])
-        if case["count"] != case["gradable"]:
-            fail("casos", "%s tiene preguntas sin clave" % case["id"])
+            fail("ADAMS", "%s tiene preguntas sin explicación" % case_id)
+        if summary["count"] != summary["gradable"]:
+            fail("ADAMS", "%s tiene preguntas publicadas sin clave" % case_id)
+        if not summary.get("partial") and summary["count"] + (summary.get("excluded") or 0) < 38:
+            fail("ADAMS", "%s publica %s preguntas y %s apartadas de 40" % (
+                case_id, summary["count"], summary.get("excluded") or 0))
 
 short_cases = [(case["id"], case["count"]) for case in index["cases"] if 0 < case["count"] < 20]
 if short_cases:

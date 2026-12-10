@@ -11,7 +11,8 @@ import re
 import unicodedata
 
 from biblioteca_estudio import library_material
-from academia_material import ampliar_casos, coleccion_pdf, completar_casos, incorporar_practica_por_tema, temas_pdf
+from academia_material import (PREFIJOS_ADAMS, ampliar_casos, coleccion_pdf, completar_casos,
+                               incorporar_practica_por_tema, temas_pdf)
 from cobertura_pdf import asignar_pdf
 from explicaciones_revision import aplicar_revision
 from descargas_estudio import build_downloads
@@ -23,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 D = ROOT / "datos"
 OUT = ROOT / "app" / "estudio-datos"
 REPORT = ROOT / "informes" / "cobertura-estudio.json"
+LIMITE_CONTEXTO_BANCO = 5000
 
 BLOCKS = {
     "b1": "Bloque 1 · Organización y Administración",
@@ -1043,6 +1045,21 @@ def main():
                           "questions": questions_from_photos})
 
     ampliar_casos(cases, questions, ROOT, load, options_valid, key_valid)
+    # Las ediciones antiguas «sup-foto-N» adaptaban el supuesto N del tomo de Sistemas; cuando el
+    # supuesto está cotejado entero con su solucionario, la adaptación sobra y se retira.
+    sustituidos = {c["id"] for c in cases if c["id"].startswith("sup4-supuesto-") and c.get("complete")}
+    cases[:] = [c for c in cases
+                if not (m := re.fullmatch(r"sup-foto-(\d+)", c["id"]))
+                or f"sup4-supuesto-{int(m[1]):02}" not in sustituidos]
+    # Un enunciado de código largo solo tiene sentido dentro de su supuesto: copiarlo en cada pregunta
+    # suelta multiplicaría el tamaño de los bancos. Esas preguntas se sirven únicamente desde el caso.
+    for rows in questions.values():
+        for q in [q for q in rows if str(q.get("exam", "")).startswith(PREFIJOS_ADAMS)
+                  and len(q.get("context") or "") > LIMITE_CONTEXTO_BANCO]:
+            rows.remove(q)
+            if q.get("t"):
+                topic_counts[q["t"]] -= 1
+            exam_counts[q["exam"]] -= 1
     revision_x = APORTES / "explicaciones-revisadas.json"
     edits = load(revision_x) if revision_x.exists() else {}
     revision_fuentes = APORTES / "preguntas" / "explicaciones-fuentes-primarias.json"
@@ -1142,8 +1159,9 @@ def main():
         return
     open_cases = []
     open_source = D / "fondo" / "practica-abierta.json"
-    adams_completos = {c["id"] for c in cases if c["id"].startswith("sup4-supuesto-")
-                      and {q.get("examOrder") for q in c["questions"] if q.get("x")} == set(range(1, 41))}
+    adams_completos = {c["id"] for c in cases if c["id"].startswith(PREFIJOS_ADAMS)
+                      and ({q.get("examOrder") for q in c["questions"] if q.get("x")} == set(range(1, 41))
+                           or c.get("complete"))}
     if open_source.exists():
         for case in (load(open_source).get("cases") or []):
             if (numero := re.fullmatch(r"abierto-(\d+)", case["id"])) and \

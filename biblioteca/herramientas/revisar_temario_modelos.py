@@ -18,7 +18,8 @@ from archivo_fuentes import BIB, guardar_json
 
 ROOT = BIB.parent
 REPORT = ROOT / "informes" / "revision-temario-modelos"
-MODELS = {"hydrogen": "gemini-4-hydrogen-low", "sonnet": "sonnet", "haiku": "haiku", "neon": "gemini-4-neon-medium"}
+MODELS = {"hydrogen": "gemini-4-hydrogen-low", "sonnet": "sonnet", "haiku": "haiku", "neon": "gemini-4-neon-medium",
+          "deepseek": "deepseek/deepseek-flash"}
 LIMIT = 265_000
 SCHEMA_VERSION = "1"
 
@@ -47,6 +48,7 @@ FOCUS = {
     "hydrogen": "Tu prioridad es detectar huecos o errores frente al epígrafe y proponer comparaciones que ayuden en un test.",
     "sonnet": "Tu prioridad es comprobar claridad, vigencia y terminología, proponiendo un resumen o esquema más fácil de estudiar.",
     "haiku": "Contrasta cada propuesta con los apuntes y evita repetir ideas o dar por vigente un dato sin evidencia.",
+    "deepseek": "Tu prioridad es detectar errores verificables y huecos frente al epígrafe, con la página y la prueba concreta; no propongas cambios sin evidencia.",
     "neon": "Comprueba independientemente la precisión técnica. Distingue hipótesis, alcance y excepciones. Señala la página y la prueba o sección de la fuente primaria que permite resolver cada duda.",
 }
 
@@ -119,7 +121,28 @@ def batches(entries, limit=LIMIT, topic_limit=10):
         yield current
 
 
+def call_deepseek(prompt, directory):
+    """DeepSeek Flash por la CLI de OpenCode: el prompt va en un fichero adjunto y la respuesta es el texto JSON."""
+    cli = shutil.which("opencode")
+    if not cli:
+        raise RuntimeError("No se encuentra el cliente opencode")
+    path = Path(directory) / "prompt.txt"
+    path.write_text(prompt, encoding="utf-8")
+    run = subprocess.run([cli, "run", "Sigue las instrucciones del fichero adjunto y devuelve solo el JSON pedido.",
+                          "--format", "json", "--pure", "-m", MODELS["deepseek"], "-f", str(path)],
+                         cwd=directory, encoding="utf-8", errors="replace", capture_output=True, timeout=900,
+                         env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+    events = [json.loads(line) for line in run.stdout.splitlines() if line.startswith("{")]
+    answer = "".join(e["part"]["text"] for e in events if e.get("type") == "text" and e.get("part", {}).get("text"))
+    if run.returncode or not answer.strip():
+        raise RuntimeError((run.stderr or "deepseek terminó sin devolver texto para revisar")[-500:])
+    usage = next((e["part"].get("tokens") for e in reversed(events) if e.get("type") == "step_finish"), {})
+    return MODELS["deepseek"], answer, usage
+
+
 def call_model(provider, prompt, directory, schema=None):
+    if provider == "deepseek":
+        return call_deepseek(prompt, directory)
     model = MODELS[provider]
     user = {"type": "user", "message": {"role": "user", "content": [{"type": "text", "text": prompt}]}}
     if provider not in ("sonnet", "haiku"):
