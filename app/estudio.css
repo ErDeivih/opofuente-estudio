@@ -519,7 +519,8 @@ kbd { padding: .12rem .32rem; border-radius: .26rem; background: var(--soft); co
   .layout:has(.question-workspace) .sidebar { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; }
   .layout:has(.question-workspace) .sidebar #nav-toggle { display: flex; margin-inline-start: auto; min-height: 44px; }
   .layout:has(.question-workspace) .sidebar #nav-toggle[aria-expanded="false"] ~ :is(nav, .sidebar-footer) { display: none; }
-  .layout:has(.question-workspace) .sidebar nav { width: 100%; }
+  .layout:has(.question-workspace) .sidebar nav { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(7.6rem, 1fr)); overflow: visible; }
+  .layout:has(.question-workspace) .sidebar nav button { width: 100%; justify-content: center; }
   .layout:has(.question-workspace) .sidebar-footer { position: static; margin-top: 0; }
 }
 .question-workspace { background: var(--paper); }
