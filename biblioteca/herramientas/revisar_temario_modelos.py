@@ -126,12 +126,16 @@ def call_deepseek(prompt, directory):
     cli = shutil.which("opencode")
     if not cli:
         raise RuntimeError("No se encuentra el cliente opencode")
-    path = Path(directory) / "prompt.txt"
+    # El fichero adjunto debe estar dentro del proyecto: OpenCode rechaza leer fuera de su directorio de trabajo.
+    work = ROOT / "informes" / "seguimiento-deepseek" / "ejecuciones" / "revision-temario"
+    work.mkdir(parents=True, exist_ok=True)
+    path = work / f"prompt-{os.getpid()}-{abs(hash(prompt)) % 10**8}.txt"
     path.write_text(prompt, encoding="utf-8")
     run = subprocess.run([cli, "run", "Sigue las instrucciones del fichero adjunto y devuelve solo el JSON pedido.",
                           "--format", "json", "--pure", "-m", MODELS["deepseek"], "-f", str(path)],
-                         cwd=directory, encoding="utf-8", errors="replace", capture_output=True, timeout=900,
+                         cwd=work, encoding="utf-8", errors="replace", capture_output=True, timeout=900,
                          env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+    path.unlink(missing_ok=True)
     events = [json.loads(line) for line in run.stdout.splitlines() if line.startswith("{")]
     answer = "".join(e["part"]["text"] for e in events if e.get("type") == "text" and e.get("part", {}).get("text"))
     if run.returncode or not answer.strip():

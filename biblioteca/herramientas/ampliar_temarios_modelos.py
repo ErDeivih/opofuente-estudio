@@ -1,6 +1,6 @@
 """Redacta ampliaciones de temario a partir de los pasajes de `buscar_huecos_bruto.py`.
 
-Hydrogen propone fichas breves con una cita literal; el programa comprueba que la cita
+Un modelo proponente (DeepSeek Flash por defecto) propone fichas breves con una cita literal; el programa comprueba que la cita
 exista en el pasaje y Haiku decide si cada ficha está apoyada, es pertinente al epígrafe
 y no repite el tema. Solo las fichas aceptadas pasan a
 `biblioteca/fuentes/ampliaciones-bruto/<tema>/ampliaciones.tex`.
@@ -115,14 +115,21 @@ def llamar(proveedor, prompt, directorio, esquema, intentos=3):
             sleep(4 * intento)
 
 
+PROPONENTE = "deepseek"
+
+
 def procesar(tid, datos, entry):
     pasajes = datos["pasajes"]
     contexto = (f'Tema {tid}: {datos["titulo"]}\nEpígrafe oficial: {datos["epigrafe"]}\n'
                 f"Títulos que el temario ya recoge:\n{titulos_del_tema(entry)}\n")
     with TemporaryDirectory(prefix="ampliacion-", ignore_cleanup_errors=True) as directorio:
         modelo, respuesta, _ = llamar(
-            "hydrogen", f"{REGLAS_PROPUESTA}\n{contexto}\nPasajes:\n{pasajes_texto(pasajes)}", directorio, ESQUEMA_PROPUESTA)
-        fichas = interpretar(respuesta)["fichas"]
+            PROPONENTE, f"{REGLAS_PROPUESTA}\n{contexto}\nPasajes:\n{pasajes_texto(pasajes)}", directorio, ESQUEMA_PROPUESTA)
+        campos = ESQUEMA_PROPUESTA["properties"]["fichas"]["items"]["required"]
+        # Un proponente sin esquema forzado puede omitir campos: esas fichas se descartan en vez de romper el tema.
+        fichas = [f for f in interpretar(respuesta)["fichas"]
+                  if isinstance(f, dict) and all(f.get(c) for c in campos) and f["tipo"] in CAJAS
+                  and isinstance(f["pasajes"], list) and all(isinstance(n, int) for n in f["pasajes"])]
         validas, descartadas = [], []
         for ficha in fichas:
             origen = [normalizar(pasajes[n - 1]["texto"]) for n in ficha["pasajes"] if 1 <= n <= len(pasajes)]
@@ -190,7 +197,10 @@ def principal():
     argumentos = argparse.ArgumentParser()
     argumentos.add_argument("--tema")
     argumentos.add_argument("--paralelo", type=int, default=3)
+    argumentos.add_argument("--proponente", choices=("deepseek", "hydrogen"), default="deepseek")
     opciones = argumentos.parse_args()
+    global PROPONENTE
+    PROPONENTE = opciones.proponente
 
     huecos = json.loads(HUECOS.read_text(encoding="utf-8"))
     indice = {e["id"]: e for e in json.loads((BIB / "pdf" / "indice.json").read_text(encoding="utf-8-sig"))["temas"].values()}
