@@ -216,7 +216,7 @@ public final class MainActivity extends Activity {
                 if (resource.equals(INDEX)) return response("application/json", 200, "OK", manifest());
                 return remote(resource);
             }
-            if (resource.matches("(?:estudio(?:-[a-z0-9]+)?\\.(?:html|css|mjs|webmanifest)|estudio-icon-(?:192|512)\\.png|vendor/(?:ts-fsrs|pdfjs/pdf(?:\\.worker)?\\.min)\\.mjs)")) {
+            if (resource.matches("(?:estudio(?:-[a-z0-9]+)*\\.(?:html|css|mjs|webmanifest)|estudio-icon-(?:192|512)\\.png|vendor/(?:ts-fsrs|pdfjs/pdf(?:\\.worker)?\\.min)\\.mjs)")) {
                 return response(mime(resource), 200, "OK", getAssets().open("web/" + resource));
             }
         } catch (IOException failure) {

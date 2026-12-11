@@ -290,3 +290,14 @@ Guardar en un Markdown propio el periodo de trabajo, corte del índice, alcance,
 - Corregido: `explanationBlocks` (estudio-orientacion.mjs) cortaba la explicación tras "art." y dejaba la tarjeta a media frase. Ahora no corta tras abreviaturas, ni antes de cifra o minúscula, ni sin signo de cierre. Revisado con las 16.883 explicaciones del banco.
 - Corregido: contraste del subtítulo del panel "Estudio" (`.hero .muted`).
 - APK 1.4.2 (versionCode 10) instalado y comprobado en la tablet real en vertical.
+
+
+## Ronda 11-12-2026 · Drive, APK de test, «Estudiar tema», APK 1.4.3
+
+- **Fuentes nuevas**: la APK «test TAI 2026» (3.400 preguntas) ya estaba entera en el banco (0 nuevas, claves idénticas; doble control). El paquete de Drive (`datos/importados/drive-preparatai`, gitignored) es 82 % plantilla; se importaron solo las sustantivas (304 preguntas + 100 supuestos, `drive-*`, claves verificadas con DeepSeek) y 771 fichas de repaso con redacción propia (`datos/fondo/aportes/fichas-repaso.json`). Informes en `informes/importacion-drive/`.
+- **Por qué no valen las incorrectas**: campo `w` por pregunta (`herramientas/opciones_incorrectas.py`, `explicaciones_nuevas.py`, overlay `opciones-incorrectas.json`). Generado con `deepseek/deepseek-flash` por `opencode run` (stdin + agente `texto`). Ember/Spark vía agentes Muse; Codex sin cuota hasta 14-12.
+- **Doble control de 527 claves dudosas** (Ember + Spark 1.2): 75 claves cambiadas y 147 enunciados reescritos (`herramientas/aplicar_revision_dudas.py` → `correcciones-editoriales.json`), 23 explicaciones corregidas. Quedan sin aplicar 17 discrepantes y 20 reescrituras sin verificar (`informes/revision-dudas/`).
+- **Huellas**: las filas con `context` propio no casaban con la huella de explicaciones/«por qué no»; `explicaciones_revision.py` acepta ambas formas (test añadido).
+- **Estudiar tema** (Codex): `app/estudio-tema*.mjs`, `herramientas/recorrido_estudio.py`; lectura por apartados + tests de apartado/tema + fichas.
+- **APK 1.4.3**: dos fallos de arranque en tablet: (1) la IP del PC cambió (192.168.1.128): recompilar con `--host` actual; (2) la lista blanca de MainActivity solo admitía un guion en `estudio-*.mjs` y `estudio-tema-vista.mjs` daba 404 → regex `(?:-[a-z0-9]+)*` + `test_apk_activos.py`.
+- **Pendiente**: reetiquetar filas de tema mal asignadas (32/132 ejemplos de índice sin ancla), «Mapas mentales» casi vacíos en la lectura guiada, temario P2/P3 de legibilidad, push a GitHub (sin DNS en la sesión).

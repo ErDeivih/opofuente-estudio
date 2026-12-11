@@ -103,7 +103,7 @@ export function createGuidedView({ main, render, directory, loadPack, packAvaila
           <p><b>Patrón</b> ${esc(item.pattern)}</p>
           ${context(q, route)}<ol type="A">${q.o.map(text => `<li>${inline(text)}</li>`).join("")}</ol>
           <p><b>Respuesta correcta</b> ${inline(q.o[q.c])}</p>
-          ${wrong >= 0 ? `<p><b>Trampa</b> ${inline(q.o[wrong])}.</p><p>${inline(q.w[wrong])}</p>` : reading(q.x)}
+          ${wrong >= 0 ? `<p><b>Trampa</b> ${inline(String(q.o[wrong]).trim().replace(/\.+$/, ""))}.</p><p>${inline(q.w[wrong])}</p>` : reading(q.x)}
           </div></details>`;
       }).join("")}</section>`;
   }
@@ -255,7 +255,7 @@ export function createGuidedView({ main, render, directory, loadPack, packAvaila
             <section id="guided-checkpoint" class="guided-checkpoint" tabindex="-1"><h2>Comprueba lo aprendido</h2>
             ${section.questionIds.length ? `<p>${done ? `Último resultado · ${done.correct}/${done.total} aciertos.` :
               attempted ? `${attempted.answers.length}/${attempted.items.length} respondidas.` :
-              `${countCheckpoint(section)} preguntas vinculadas a este apartado.`}</p>
+              `${countCheckpoint(section)} ${countCheckpoint(section) === 1 ? "pregunta vinculada" : "preguntas vinculadas"} a este apartado.`}</p>
             ${actions(button(attempted ? "Retomar comprobación" : done ? "Repetir comprobación" : "Empezar comprobación", "start", sid, true),
               done ? button("Ver resultado", "result", done.id) : "", button(done ? nextLabel : "Dejar para después", "next", sid))}` :
               `<p>Aún no hay preguntas vinculadas a este apartado.</p>${actions(button(nextLabel, "next", sid, true))}`}
