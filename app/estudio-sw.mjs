@@ -5,7 +5,7 @@ const LEGACY_CACHE = "opofuente-estudio-v1";
 const BASE = self.registration.scope;
 const SHELL = [
   "estudio.html", "estudio.css", "estudio.mjs", "estudio-progreso.mjs", "estudio-orientacion.mjs", "estudio-pdf.mjs", "estudio-recorrido.mjs",
-  "estudio-descargas.mjs", "estudio.webmanifest", "estudio-icon-192.png", "estudio-icon-512.png",
+  "estudio-tema.mjs", "estudio-tema-vista.mjs", "estudio-descargas.mjs", "estudio.webmanifest", "estudio-icon-192.png", "estudio-icon-512.png",
   "vendor/ts-fsrs.mjs", "vendor/pdfjs/pdf.min.mjs", "vendor/pdfjs/pdf.worker.min.mjs",
 ];
 const MANIFEST = "estudio-datos/indice.json";

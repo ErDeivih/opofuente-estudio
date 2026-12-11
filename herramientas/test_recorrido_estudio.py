@@ -1,0 +1,100 @@
+import json
+
+import pymupdf
+
+import publicar_estudio
+from recorrido_estudio import eligible, read_sections, review_cards, route_data, section_match
+
+
+def question(qid, **extra):
+    return {"id": qid, "e": "¿Qué representa un sello de tiempo electrónico?",
+            "o": ["Una evidencia temporal", "Un cifrado", "Una revocación"], "c": 0,
+            "x": "Vincula datos con un momento comprobable.", **extra}
+
+
+def section(sid, title, *, terms=(), **extra):
+    return {"id": sid, "title": title, "terms": terms, "text": [f"Texto de {title}."],
+            "essential": [], "page": 3, "lastPage": 3, "offset": .2, **extra}
+
+
+def test_explicit_anchor_precedes_stem_and_ambiguous_terms_are_rejected():
+    cert = section("cert", "Certificados", terms=["sello de tiempo"])
+    seal = section("sello", "Sellado", terms=["sello de tiempo"], source={"heading": "4. Sellado"})
+    q = question("q", pdfSection="4. Sellado")
+    assert section_match(q, [cert, seal]) == "sello"
+    assert section_match(question("q"), [cert, seal]) is None
+
+
+def test_route_keeps_tests_and_case_context_separate_and_links_cards():
+    cert = section("cert", "Certificados digitales", terms=["certificado digital"])
+    seal = section("sello", "Sello de tiempo", terms=["sello de tiempo"])
+    bank = [question("ex", exam="oficial", year=2025, w=[None, "No cifra", "No revoca"]),
+            question("r", pdfSection="Certificados digitales"),
+            question("ed", exam="editorial", year=2026, w=[None, "No cifra", "No revoca"])]
+    case = question("caso", guidedCase="sup")
+    cards = [{"id": "fic", "ref": "Resumen: Certificados digitales",
+              "pregunta": "¿Qué acredita?", "respuesta": "La relación con una clave."}]
+    route = route_data({"id": "b1", "studyTopic": "b1"}, [cert, seal], bank, [case], cards, {},
+                       editorial_exams={"editorial"})
+    assert cert["questionIds"] == ["r"]
+    assert set(seal["questionIds"]) == {"ex", "ed"}
+    assert seal["examples"] == [{"id": "ex", "pattern": "Pide distinguir la alternativa que encaja con la formulación exacta."}]
+    assert route["questionSections"] == {"ex": "sello", "ed": "sello", "r": "cert", "caso": "sello"}
+    assert route["practical"] == [case]
+    assert cards[0]["section"] == "cert"
+
+
+def test_invalid_and_unexplained_questions_cannot_enter_the_route():
+    assert eligible(question("valid"))
+    for fields in ({"c": True}, {"c": 3}, {"x": ""}, {"keyState": "sin_verificar"}, {"outsideProgram": True}):
+        assert not eligible({**question("invalid"), **fields})
+
+
+def test_optional_cards_are_validated_without_requiring_the_file(tmp_path):
+    path = tmp_path / "fichas-repaso.json"
+    load = lambda file: json.loads(file.read_text(encoding="utf-8"))
+    topics = {"b2-t01": "b2-t01"}
+    assert not review_cards(path, load, topics)
+    card = {"id": "p", "tema": "B2-T01", "tipo": "trampa", "nivel": 2,
+            "pregunta": "Pregunta", "respuesta": "Respuesta", "ref": {"apartado": "Memoria", "pagina": 12}}
+    path.write_text(json.dumps({"fichas": [card, card, {}, {**card, "id": "x", "tema": "ausente"}]}), encoding="utf-8")
+    assert review_cards(path, load, topics)["b2-t01"] == [
+        {"id": "p", "tipo": "trampa", "nivel": 2, "pregunta": "Pregunta", "respuesta": "Respuesta", "ref": "Memoria · 12"}]
+
+
+def test_pdf_bookmarks_on_the_same_page_split_text_and_collect_editorial_boxes(tmp_path):
+    file = tmp_path / "topic.pdf"
+    with pymupdf.open() as pdf:
+        page = pdf.new_page()
+        page.insert_text((60, 110), "Tema de prueba")
+        page.draw_rect((55, 134, 530, 163), width=0, fill=(.929, .957, .982), overlay=False)
+        page.insert_text((60, 150), "Idea editorial de la primera parte.")
+        page.insert_text((60, 430), "Segundo apartado")
+        page.insert_text((60, 460), "Texto que corresponde al segundo apartado.")
+        pdf.set_toc([[1, "Primera parte", 1, 100], [1, "Segundo apartado", 1, 420]])
+        pdf.save(file)
+    first, second = read_sections(tmp_path, {"pdf": file.name, "quickPage": 1}, [1])
+    assert first["title"] == "Primera parte" and second["title"] == "Segundo apartado"
+    assert first["page"] == second["page"] == 1
+    assert first["offset"] < second["offset"]
+    assert first["essential"] == [{"type": "Idea", "text": "Idea editorial de la primera parte."}]
+    assert second["text"] == ["Texto que corresponde al segundo apartado."]
+
+
+def test_imported_case_figure_is_added_to_the_offline_publication(monkeypatch, tmp_path):
+    output = tmp_path / "out"
+    (output / "figuras").mkdir(parents=True)
+    asset_dir = (tmp_path / "biblioteca" / "fuentes" / "github" /
+                 "AcidClawX41__OpoTAI-Entrenador-Oposicion-TAI" / "data" / "banks" / "assets" / "exam")
+    asset_dir.mkdir(parents=True)
+    (asset_dir / "schema.png").write_bytes(b"synthetic-image")
+    (asset_dir / "diagram.svg").write_bytes(b"<svg xmlns='http://www.w3.org/2000/svg'/>")
+    monkeypatch.setattr(publicar_estudio, "ROOT", tmp_path)
+    monkeypatch.setattr(publicar_estudio, "OUT", output)
+    context = "![Esquema](assets/exam/schema.png)\n![Diagrama](assets/exam/diagram.svg)"
+    targets = [{"id": qid, "context": context} for qid in ("a", "b")]
+    svg, png = publicar_estudio.publish_case_figures(targets)
+    assert svg.endswith(".svg") and png.endswith(".png")
+    assert (output / "figuras" / png).read_bytes() == b"synthetic-image"
+    assert all(q["context"] == f"![Esquema](figuras/{png})\n![Diagrama](figuras/{svg})" for q in targets)
+

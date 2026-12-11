@@ -10,7 +10,7 @@ from publicar_estudio import OUT, ROOT, load
 
 ASSETS = [
     "estudio.html", "estudio.css", "estudio.mjs", "estudio-progreso.mjs", "estudio-orientacion.mjs", "estudio-recorrido.mjs",
-    "estudio-pdf.mjs", "estudio-sw.mjs", "estudio-descargas.mjs",
+    "estudio-pdf.mjs", "estudio-sw.mjs", "estudio-descargas.mjs", "estudio-tema.mjs", "estudio-tema-vista.mjs",
     "estudio.webmanifest", "estudio-icon-192.png", "estudio-icon-512.png",
     "vendor/ts-fsrs.mjs", "vendor/ts-fsrs.LICENSE",
     "vendor/pdfjs/pdf.min.mjs", "vendor/pdfjs/pdf.worker.min.mjs", "vendor/pdfjs/LICENSE",

@@ -333,6 +333,48 @@ def guided_study(browser, url, output):
     context.close()
 
 
+def guided_topic(browser, url, output):
+    context = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, reduced_motion="reduce")
+    page = context.new_page()
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    try:
+        index = context.request.get(urljoin(url, "estudio-datos/indice.json")).json()
+        pack = next(item for item in index["downloads"] if item["id"] == "tema-b3-t07")
+        route = context.request.get(urljoin(url, "estudio-datos/" + pack["file"])).json()["guided"]
+        chapter = next(s for s in route["sections"] if s["title"] == "HTML para reconocer la intención")
+        page.goto(url)
+        open_downloads(page)
+        save(page, pack["id"], "tema", "aplicaciones web")
+        context.set_offline(True)
+        page.reload()
+        page.locator('main [data-go="guided"]').tap()
+        page.locator('[data-guided="open"][data-value="b3-t07"]').tap()
+        page.locator(f'.guided-section-index [data-value="{chapter["id"]}"]').tap()
+        checkpoint = page.locator("#guided-checkpoint")
+        expect(checkpoint).to_contain_text("5 preguntas")
+        if output:
+            checkpoint.scroll_into_view_if_needed()
+            page.screenshot(path=str(output / "lectura-movil-sin-red.png"))
+        checkpoint.locator('[data-guided="start"]').tap()
+        page.locator(".guided-question [data-choice]").first.tap()
+        expect(page.locator(".guided-correction")).to_be_visible()
+        expect(page.get_by_role("heading", name="Por qué las otras no")).to_be_visible()
+        for button in page.locator(".guided button:visible").all():
+            assert button.bounding_box()["height"] >= 44
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        if output:
+            page.locator(".guided-correction").scroll_into_view_if_needed()
+            page.screenshot(path=str(output / "control-movil-sin-red.png"))
+        page.locator('[data-guided="pause"]').tap()
+        expect(checkpoint).to_contain_text("1/5 respondidas")
+        checkpoint.locator('[data-guided="start"]').tap()
+        expect(page.locator(".guided-quiz-header")).to_contain_text("Pregunta 2 de 5")
+        assert not errors, errors
+    finally:
+        context.close()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url")
@@ -350,10 +392,11 @@ def main():
             leave_exam(browser, local)
             repository_case(browser, local)
             guided_study(browser, local, args.capturas)
+            guided_topic(browser, args.url or local, args.capturas)
         finally:
             browser.close()
             server.shutdown()
-    print("Descargas, PDF continuo, cierre del menú, tandas nuevas, consulta guiada, supuestos y simulacros verificados.")
+    print("Descargas, PDF continuo, tandas, supuestos, simulacros y recorrido móvil sin conexión verificados.")
 
 
 if __name__ == "__main__":

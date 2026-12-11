@@ -4,6 +4,8 @@ from collections import defaultdict
 import json
 import re
 
+from recorrido_estudio import build_routes
+
 
 FIGURE = re.compile(r"\]\(figuras/([A-Za-z0-9._-]+)\)")
 
@@ -21,6 +23,7 @@ def build_downloads(root, chunk, directory, questions, cases, open_cases, theory
             if topic:
                 topics[topic["studyTopic"]].append(q)
 
+    routes = build_routes(root, lambda path: json.loads(path.read_text(encoding="utf-8")), directory, topics, cases, theory)
     downloads = []
     figures = set(directory["figureFiles"])
 
@@ -57,7 +60,8 @@ def build_downloads(root, chunk, directory, questions, cases, open_cases, theory
             docs.append(snapshot["reading"])
         collection = directory.get("repositoryCollection", {}).get("topics", {}).get(item["id"])
         add(f'tema-{item["id"]}', "tema", f'{item["label"]} · {item["title"]}',
-            {"rows": rows, "topic": snapshot, **({"collection": collection} if collection else {})},
+            {"rows": rows, "topic": snapshot, **({"collection": collection} if collection else {}),
+             **({"guided": routes[item["id"]]} if item["id"] in routes else {})},
             rows, item["program"], docs, block=item["block"], collection=collection)
 
     for block in directory["blocks"]:

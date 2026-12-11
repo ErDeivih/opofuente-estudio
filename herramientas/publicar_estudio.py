@@ -14,7 +14,7 @@ from biblioteca_estudio import library_material
 from academia_material import (PREFIJOS_ADAMS, ampliar_casos, coleccion_pdf, completar_casos,
                                incorporar_practica_por_tema, temas_pdf)
 from cobertura_pdf import asignar_pdf
-from explicaciones_revision import aplicar_revision
+from explicaciones_revision import aplicar_opciones, aplicar_revision
 from descargas_estudio import build_downloads
 from importar_haddouche import import_collection
 from sugerir_paginas import suggest_pages
@@ -660,25 +660,41 @@ def publish_figures(figures):
 def publish_case_figures(targets):
     source = ROOT / "biblioteca" / "recursos" / "figuras-casos"
     manifest = source / "manifest.json"
-    if not manifest.is_file():
-        return []
-    references = load(manifest)
-    filenames = []
+    references = load(manifest) if manifest.is_file() else {}
+    bank_assets = (ROOT / "biblioteca" / "fuentes" / "github" /
+                   "AcidClawX41__OpoTAI-Entrenador-Oposicion-TAI" / "data" / "banks" / "assets").resolve()
+    linked_asset = re.compile(r"(?<=\]\()assets/[a-z0-9-]+/[a-z0-9._-]+\.(?:png|jpe?g|webp|gif|svg)(?=\))", re.I)
+    filenames = set()
+    published = {}
+
+    def copy(asset):
+        if asset not in published:
+            content = asset.read_bytes()
+            unique = f"{asset.stem}-{sha256(content).hexdigest()[:12]}{asset.suffix.lower()}"
+            destination = OUT / "figuras" / unique
+            if not destination.exists():
+                atomic_json(destination, content)
+            published[asset] = unique
+            filenames.add(unique)
+        return published[asset]
+
+    def linked(match):
+        asset = (bank_assets / match[0].removeprefix("assets/")).resolve()
+        if not asset.is_relative_to(bank_assets) or not asset.is_file():
+            return match[0]
+        return "figuras/" + copy(asset)
+
     for target in targets:
+        context = target.get("context")
+        if context:
+            target["context"] = linked_asset.sub(linked, context)
         for item in references.get(target["id"], []):
             name = item["file"]
             if not re.fullmatch(r"[a-z0-9-]+\.(?:png|jpe?g|webp)", name):
                 raise ValueError(f"Nombre de imagen de supuesto no válido: {name}")
-            asset = source / name
-            content = asset.read_bytes()
-            unique = f"{asset.stem}-{sha256(content).hexdigest()[:12]}{asset.suffix}"
-            destination = OUT / "figuras" / unique
-            if not destination.exists():
-                atomic_json(destination, content)
-            figure = f"![{item['caption']}](figuras/{unique})"
+            figure = f"![{item['caption']}](figuras/{copy(source / name)})"
             target["context"] = "\n\n".join(part for part in (target.get("context"), figure) if part)
-            filenames.append(unique)
-    return filenames
+    return sorted(filenames)
 
 
 def supplement_rows():
@@ -1126,6 +1142,14 @@ def main():
         for case in cases:
             for q in case["questions"]:
                 aplicar_revision(q, edits, case.get("context") or "")
+    opciones_archivo = APORTES / "opciones-incorrectas.json"
+    if opciones_archivo.exists():
+        motivos = load(opciones_archivo)
+        for q in test_rows:
+            aplicar_opciones(q, motivos)
+        for case in cases:
+            for q in case["questions"]:
+                aplicar_opciones(q, motivos, case.get("context") or "")
     previous_topics = [q.get("t") for q in test_rows]
     pdf_coverage, pdf_pending = asignar_pdf(test_rows, case_rows, catalogo_pdf, signature, normalize)
     suggest_pages(ROOT, catalogo_pdf, [*test_rows, *case_rows], normalize)

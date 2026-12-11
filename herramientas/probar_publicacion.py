@@ -802,7 +802,50 @@ for case_id in ("csic-ciencia-datos-2026-portal", "csic-ciencia-datos-2026-buque
     if case.get("count") != 5 or case.get("solutionCount") != 5:
         fail("CSIC", f"{case_id} debe publicar sus cinco soluciones orientativas")
 
-print(json.dumps({"checks": 13, "problems": problems, "warnings": warnings,
+# Lectura guiada: los IDs referencian preguntas y apartados de la misma descarga.
+packs_by_id = {pack["id"]: pack for pack in index.get("downloads", [])}
+for topic in pdf_topics:
+    tid = topic["id"]
+    pack = packs_by_id.get("tema-" + tid)
+    if not pack:
+        fail("recorrido", f"falta el paquete de {tid}")
+        continue
+    with open(os.path.join(OUT, pack["file"]), encoding="utf-8") as handle:
+        payload = json.load(handle)
+    guided = payload.get("guided")
+    if not guided or not guided["sections"]:
+        fail("recorrido", f"falta la lectura guiada de {tid}")
+        continue
+    sections = {s["id"]: s for s in guided["sections"]}
+    bank = {q["id"]: q for q in [*guided["practical"], *guided["relatedQuestions"], *payload["rows"]]}
+    links = guided["questionSections"]
+    if len(sections) != len(guided["sections"]) or not set(links.values()) <= sections.keys():
+        fail("recorrido", f"{tid} tiene apartados duplicados o destinos inválidos")
+    if not (set(links) | set(guided["testIds"])) <= bank.keys():
+        fail("recorrido", f"{tid} referencia preguntas ausentes")
+    if topic["guided"]["sections"] != len(sections) or topic["guided"]["checkpoints"] != sum(
+            bool(s["questionIds"]) for s in sections.values()):
+        fail("recorrido", f"{tid} no coincide con los recuentos del índice")
+    for section in sections.values():
+        if not (1 <= section["page"] <= topic["pages"] and 0 <= section["offset"] <= 1 and section["text"]):
+            fail("recorrido", f"{tid} tiene un apartado vacío o con página inválida")
+        if any(links.get(qid) != section["id"] for qid in section["questionIds"]):
+            fail("recorrido", f"{tid} tiene un control con preguntas de otro apartado")
+        if not section["essential"] or len(section["examples"]) > 2:
+            fail("recorrido", f"{tid} tiene un apartado sin esenciales o con demasiados ejemplos")
+    examples = [*guided["examples"], *(ex for s in sections.values() for ex in s["examples"])]
+    if not all((exam_id := bank.get(ex["id"], {}).get("exam")) and
+               exams.get(exam_id, {}).get("keyOrigin") != "editorial" and ex["pattern"] for ex in examples):
+        fail("recorrido", f"{tid} tiene un ejemplo sin procedencia de examen")
+    if any(q["guidedCase"] not in guided["cases"] for q in guided["practical"]):
+        fail("recorrido", f"{tid} tiene una pregunta sin ficha de supuesto")
+    figure_links = [f for text in [*(q.get("context", "") for q in bank.values()),
+                                  *(case.get("context", "") for case in guided["cases"].values())]
+                    for f in re.findall(r"\]\(((?:figuras|assets)/[^)\s]+)\)", text or "")]
+    if any(f"estudio-datos/{link}" not in pack["files"] for link in figure_links):
+        fail("recorrido", f"{tid} tiene una figura fuera de su descarga")
+
+print(json.dumps({"checks": 14, "problems": problems, "warnings": warnings,
                   "summary": {"blocks": len(blocks), "questions": total, "con_clave": with_key,
                               "exams": len(index["exams"]), "figures": len(figures),
                               "topics": len(index["topics"]), "cases": len(index.get("cases") or [])}},

@@ -2,13 +2,14 @@ import * as progress from "./estudio-progreso.mjs";
 import { explanationBlocks, glossaryLookup, mixTopics, searchKey, topicProgress, variants } from "./estudio-orientacion.mjs";
 import { enableDownloads, downloadCommand, downloadSize, downloadAssets, megabytes } from "./estudio-descargas.mjs";
 import { pendingQuestions, questionCoverage, questionKey } from "./estudio-recorrido.mjs";
+import { createGuidedView } from "./estudio-tema-vista.mjs";
 import "./estudio-pdf.mjs";
 
 const main = document.querySelector("main");
 const breadcrumb = document.querySelector("#breadcrumb");
 const notification = document.querySelector("#notification");
 const url = new URL("./estudio-datos/", import.meta.url);
-const labels = { home: "Panel de estudio", study: "Tests", review: "Repaso", exam: "Simulacros", agenda: "Convocatorias",
+const labels = { home: "Panel de estudio", guided: "Estudiar tema", study: "Tests", review: "Repaso", exam: "Simulacros", agenda: "Convocatorias",
   cases: "Supuestos", "open-practice": "Práctica escrita", library: "Temario", priorities: "Qué estudiar", progress: "Mi progreso",
   session: "Sesión", results: "Corrección", downloads: "Descargas" };
 const number = new Intl.NumberFormat("es-ES", { useGrouping: "always" });
@@ -124,6 +125,7 @@ function studySample(rows, count, prioritizeRecent = false) {
 }
 
 function setMain(view, html, focus = true) {
+  if (activeView === "guided" && view !== "guided") guided.leave();
   activeView = view;
   breadcrumb.textContent = labels[view];
   get("nav-toggle")?.setAttribute("aria-expanded", "false");
@@ -222,7 +224,8 @@ function home() {
       <div class="actions">
         ${saved ? button(`Continuar · pregunta ${saved.index + 1}`, "resume-practice", "primary") : ""}
         ${pausedExam ? button("Continuar simulacro", "resume-exam") : ""}
-        ${button("Test rápido", "quick", saved ? "hero-secondary" : "primary")}${button("Tarjetas rápidas", "home-cards", "hero-secondary")}
+        <button type="button" class="button primary" data-go="guided">Estudiar tema</button>
+        ${button("Test rápido", "quick", "hero-secondary")}${button("Tarjetas rápidas", "home-cards", "hero-secondary")}
         <button type="button" class="button hero-secondary" data-go="downloads">${android ? "Biblioteca sin conexión" : savedDownloads.size ? "Mis descargas" : "Preparar descargas"}</button>
       </div>
       ${saved?.title ? `<p class="resume-topic muted">${esc(saved.title)}</p>` : ""}
@@ -1589,7 +1592,8 @@ function bindPdfShelf() {
           <small>${esc(t.label)} · ${t.pages} pág.${packs.has(`tema-${t.id}`) ? ` · ${number.format(packs.get(`tema-${t.id}`).count)} preguntas` : ""}</small>
           <h3>${esc(t.title)}</h3>
           <div class="topic-actions">
-            <button class="button primary" type="button" data-practice="${esc(t.id)}">Practicar tema</button>
+            ${t.guided ? `<button class="button primary" type="button" data-guided-topic="${esc(t.id)}">Estudiar tema</button>` : ""}
+            <button class="button ${t.guided ? "quiet" : "primary"}" type="button" data-practice="${esc(t.id)}">Practicar tema</button>
             ${t.reading ? `<button class="button quiet" type="button" data-pdf="${esc(t.id)}" data-reading="true" title="${t.reading.pages} páginas">Resumen y esquema</button>` : ""}
             <button class="button quiet" type="button" data-pdf="${esc(t.id)}" title="${t.pages} páginas">Temario completo del test</button>
             ${android ? "" : `<button class="button quiet" type="button" data-pack-go="tema-${esc(t.id)}">Descargar tema</button>`}
@@ -1602,8 +1606,9 @@ function bindPdfShelf() {
   program.onchange = () => { libraryChoice.program = program.value; render(); };
   search.oninput = render;
   shelf.onclick = event => {
-    const btn = event.target.closest("[data-pdf], [data-practice]");
+    const btn = event.target.closest("[data-pdf], [data-practice], [data-guided-topic]");
     if (!btn) return;
+    if (btn.dataset.guidedTopic) return guided.open(btn.dataset.guidedTopic);
     const topic = pdfTopicFor(btn.dataset.pdf || btn.dataset.practice);
     if (!topic) return;
     if (btn.dataset.reading && topic.reading) openPdf({ ...topic, ...topic.reading, title: `${topic.title} · Lectura de estudio` });
@@ -1716,7 +1721,32 @@ async function refreshCards() {
   cards = new Map((await progress.allCards()).map(c => [c.id, c]));
 }
 
-const pages = { home, study: studySetup, exam: examSetup, agenda, review: reviewSetup,
+const guidedPack = topic => savedDownloads.get(`tema-${topic.id}`) ??
+  directory.downloads?.find(item => item.id === `tema-${topic.id}`);
+const guided = createGuidedView({
+  main, directory: () => directory, render: html => setMain("guided", html),
+  loadPack: async topic => {
+    const id = `tema-${topic.id}`;
+    const online = studyOnline() || nativeLibrary.complete;
+    const saved = savedDownloads.get(id);
+    const pack = online ? directory.downloads?.find(item => item.id === id) ?? saved : guidedPack(topic);
+    if (!pack) throw Error("Descarga este tema para estudiarlo sin conexión.");
+    try {
+      return await json(pack.file);
+    } catch (error) {
+      if (!online) throw error;
+      const updated = (await json("indice.json", false)).downloads?.find(item => item.id === id);
+      if (updated && updated.file !== pack.file) return json(updated.file);
+      throw error;
+    }
+  },
+  packAvailable: topic => Boolean(guidedPack(topic) &&
+    (studyOnline() || nativeLibrary.complete || savedDownloads.has(`tema-${topic.id}`))),
+  esc, inline: readingInline, reading: readingText, questionPrompt, questionOptions, whyNot, questionCode,
+  questionSource, figureMarkup, openPdf, pdfAvailable, notify, refreshCards,
+});
+
+const pages = { home, guided: guided.catalog, study: studySetup, exam: examSetup, agenda, review: reviewSetup,
   cases: caseSetup, library, priorities: priorityView, progress: progressView, downloads: downloadsView };
 
 function go(view) {
@@ -1830,6 +1860,14 @@ function questionOptions(q, chosen, reveal) {
   }).join("");
 }
 
+function whyNot(q, chosen) {
+  if (!Array.isArray(q.w) || !gradable(q)) return "";
+  const rows = q.o.map((text, i) => q.w[i] ? `<li class="${i === chosen ? "chosen" : ""}"><span class="letter">${letter(i)}</span>
+    <div><strong>${readingInline(text)}</strong>${i === chosen ? '<small class="option-status">Tu respuesta</small>' : ""}
+    <p>${readingInline(q.w[i])}</p></div></li>` : "").join("");
+  return rows ? `<div class="answer-why-not"><h3>Por qué las otras no</h3><ul>${rows}</ul></div>` : "";
+}
+
 function correctedQuestion(q, chosen) {
   const rule = gradable(q) ? q.c : chosen;
   const caption = q.keyState === "propuesta" ? "Respuesta propuesta" : gradable(q) ? "Respuesta correcta" : "Tu respuesta";
@@ -1889,6 +1927,7 @@ function answerBody(q, choice, compact = false, context) {
     ${reason ? `<div class="answer-reading answer-key-idea">${readingText(reason)}</div>` :
       `<p>${q.collectionAuthor ? "Consulta Temario PDF para repasar este concepto." : "Explicación pendiente."}</p>`}
     ${term ? `<p class="answer-term"><strong>${esc(term)}</strong> ${esc(meaning)}</p>` : ""}
+    ${whyNot(q, choice)}
     <div class="answer-links">
     <details class="question-extra" name="correction-detail"><summary>Opciones</summary><div class="options">${questionOptions(q, choice, true)}</div></details>
     ${rest || section?.lesson || section?.contrast || section?.example ? `<details class="answer-more answer-theory" name="correction-detail"><summary>Profundizar</summary>

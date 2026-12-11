@@ -1,4 +1,5 @@
 import { createEmptyCard, fsrs, Rating } from "./vendor/ts-fsrs.mjs";
+import { answerGuided, guidedSummary, validGuidedStudy } from "./estudio-tema.mjs";
 
 export { Rating };
 const scheduler = fsrs({ enable_fuzz: false });
@@ -41,6 +42,77 @@ export const allExams = () => read("exams", "getAll");
 export const activeExam = () => read("settings", "get", "activeExam");
 export const caseDraft = id => read("settings", "get", `case:${id}`);
 export const allCaseCompletions = async () => (await read("settings", "get", "completedCases")) ?? {};
+
+const guidedKey = id => `guided:${id}`;
+export const allGuidedStudies = () => read("settings", "getAll", IDBKeyRange.bound("guided:", "guided:\uffff"));
+export const guidedStudy = id => read("settings", "get", guidedKey(id));
+
+function editGuided(id, stores, change) {
+  return transaction(["settings", ...stores], "readwrite", (tx, set) => {
+    const settings = tx.objectStore("settings");
+    const key = guidedKey(id);
+    const lookup = settings.get(key);
+    lookup.onsuccess = () => {
+      try {
+        const previous = lookup.result ?? { id, section: null, positions: {}, read: [], active: {}, history: [] };
+        const next = change(previous, tx);
+        if (!next) return set(previous);
+        next.updated = Date.now();
+        settings.put(next, key);
+        set(next);
+      } catch {
+        tx.abort();
+      }
+    };
+  });
+}
+
+export function storeGuidedPosition(id, section, offset, complete = false, current = true) {
+  return editGuided(id, [], row => {
+    if (current) row.section = section;
+    row.positions[section] = Math.max(0, Math.round(offset));
+    if (complete && !row.read.includes(section)) row.read.push(section);
+    return row;
+  });
+}
+
+export function startGuidedAttempt(id, key, attempt, replace = false) {
+  return editGuided(id, [], row => {
+    if (row.active[key] && !replace) return null;
+    row.active[key] = attempt;
+    return row;
+  });
+}
+
+export function storeGuidedAnswer(id, key, attempt, index, q, choice) {
+  if (attempt.items[index]?.id !== q.id || !Number.isInteger(choice) || choice < 0 || choice >= q.o.length) {
+    throw Error("Respuesta inv?lida.");
+  }
+  return editGuided(id, ["cards"], (row, tx) => {
+    const now = new Date();
+    const correct = choice === q.c;
+    const updated = answerGuided({ id: attempt.id, index, choice, correct, now: +now }, row.active[key]);
+    if (!updated) return null;
+    if (updated.answers.length === updated.items.length) {
+      row.history.push(guidedSummary(updated, +now));
+      delete row.active[key];
+    } else {
+      row.active[key] = updated;
+    }
+    const cards = tx.objectStore("cards");
+    const lookup = cards.get(q.id);
+    lookup.onsuccess = () => {
+      try {
+        const card = lookup.result ?? empty(q.id, q.b);
+        card.block = q.b;
+        cards.put(recordAnswer(card, correct, correct ? Rating.Good : Rating.Again, now));
+      } catch {
+        tx.abort();
+      }
+    };
+    return row;
+  });
+}
 
 export function completeCase(id, completed = true) {
   return transaction("settings", "readwrite", tx => {
@@ -164,8 +236,8 @@ export function isDue(card, now = Date.now()) {
 }
 
 export async function exportProgress() {
-  const [cards, exams, cases] = await Promise.all([allCards(), allExams(), allCaseCompletions()]);
-  return { format: "opofuente", version: 1, cards, exams, cases };
+  const [cards, exams, cases, guided] = await Promise.all([allCards(), allExams(), allCaseCompletions(), allGuidedStudies()]);
+  return { format: "opofuente", version: 1, cards, exams, cases, guided };
 }
 
 function validDate(value) {
@@ -208,7 +280,25 @@ export function importProgress(data) {
   if (cases.some(([id, date]) => !/^[a-z0-9._-]+$/i.test(id) || !Number.isFinite(date))) {
     throw Error("El archivo contiene un supuesto inválido.");
   }
+  const guided = data.guided ?? [];
+  if (!Array.isArray(guided) || !guided.every(validGuidedStudy)) {
+    throw Error("El archivo contiene un recorrido de tema inv?lido.");
+  }
   return transaction(["cards", "exams", "settings"], "readwrite", tx => {
+    const settings = tx.objectStore("settings");
+    for (const item of guided) {
+      const key = guidedKey(item.id);
+      const lookup = settings.get(key);
+      lookup.onsuccess = () => {
+        if (!lookup.result) return settings.put(item, key);
+        const previous = lookup.result;
+        const latest = item.updated > previous.updated ? item : previous;
+        const history = new Map([...previous.history, ...item.history].map(run => [run.id, run]));
+        const active = Object.fromEntries(Object.entries(latest.active).filter(([, run]) => !history.has(run.id)));
+        settings.put({ ...latest, active, read: [...new Set([...previous.read, ...item.read])],
+          history: [...history.values()].sort((a, b) => a.date - b.date) }, key);
+      };
+    }
     for (const [name, rows, date] of [["cards", cards, "updated"], ["exams", exams, "date"]]) {
       const store = tx.objectStore(name);
       for (const item of rows) {
@@ -219,7 +309,6 @@ export function importProgress(data) {
       }
     }
     if (cases.length) {
-      const settings = tx.objectStore("settings");
       const previous = settings.get("completedCases");
       previous.onsuccess = () => {
         const merged = { ...previous.result };
