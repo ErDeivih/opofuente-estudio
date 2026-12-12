@@ -2,50 +2,125 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#232167">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#103f36">
   <meta name="description" content="Entrena con preguntas de oposición, estudia la explicación y repasa lo aprendido.">
   <title>Opofuente · Estudio</title>
   <link rel="icon" href="./estudio-icon-192.png">
   <link rel="manifest" href="./estudio.webmanifest">
+  <script>
+    /* Tema claro/oscuro/automático (U2a): se aplica antes del primer pintado. */
+    try {
+      var tema = localStorage.getItem("opofuente-tema-v1");
+      document.documentElement.dataset.theme = (tema === "dark" || tema === "auto") ? (tema === "dark" ? "dark" : "") : "light";
+      if (!document.documentElement.dataset.theme) document.documentElement.removeAttribute("data-theme");
+    } catch (e) { /* Sin almacenamiento: manda prefers-color-scheme. */ }
+  </script>
   <link rel="stylesheet" href="./estudio.css">
+  <link rel="stylesheet" href="./estudio-tokens.css">
+  <link rel="stylesheet" href="./estudio-shell.css">
   <script type="module" src="./estudio.mjs"></script>
 </head>
-<body>
+<body class="of">
   <a href="#principal" class="skip">Ir al contenido</a>
-  <div class="layout">
-    <aside class="sidebar">
-      <a class="brand" href="./estudio.html" aria-label="Opofuente, inicio">
-        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span>Opofuente<small>TAI · C1 · Castilla y León</small></span>
+  <header class="bar shell-bar">
+    <div class="frame split">
+      <a class="logo brand" href="./estudio.html" aria-label="Opofuente, inicio">
+        <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#125346"/><path d="M10 20l3 9m4-15 5 15" stroke="white" fill="none" stroke-width="4.3" stroke-linecap="round"/><path d="m25 10 6 19" stroke="#d8f39c" stroke-width="4.3" stroke-linecap="round"/></svg>
+        <span>Opofuente</span>
       </a>
-      <button id="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav">Menú</button>
-      <nav id="primary-nav" aria-label="Navegación principal" inert>
-        <button type="button" data-view="home" title="Inicio" aria-current="page"><span aria-hidden="true">⌂</span> Inicio</button>
-        <button type="button" data-view="guided" title="Estudiar tema"><span aria-hidden="true">▥</span> Estudiar tema</button>
-        <button type="button" data-view="study" title="Tests"><span aria-hidden="true">≡</span> Tests</button>
-        <button type="button" data-view="review" title="Repaso"><span aria-hidden="true">◷</span> Repaso</button>
-        <button type="button" data-view="exam" title="Simulacros"><span aria-hidden="true">◫</span> Simulacros</button>
-        <button type="button" data-view="agenda" title="Convocatorias"><span aria-hidden="true">▦</span> Convocatorias</button>
-        <button type="button" data-view="cases" title="Supuestos"><span aria-hidden="true">◇</span> Supuestos</button>
-        <button type="button" data-view="library" title="Temario"><span aria-hidden="true">▤</span> Temario</button>
-        <button type="button" data-view="priorities" title="Qué estudiar"><span aria-hidden="true">◎</span> Qué estudiar</button>
-        <button type="button" class="session-downloads" data-view="downloads" title="Descargas"><span aria-hidden="true">↓</span> Descargas</button>
-      </nav>
-      <div class="sidebar-footer">
-        <button type="button" data-view="progress" title="Mi progreso" disabled><span aria-hidden="true">↗</span> Mi progreso</button>
-        <a href="./index.html" id="legacy-link" hidden>Academia anterior</a>
+      <div class="bar-actions">
+        <button type="button" class="action link" data-view="progress" title="Mi progreso" disabled>
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20v-6m7 6V9m7 11V4"/></svg>
+          Mi progreso
+        </button>
+        <button type="button" id="offline" class="action link" data-view="downloads" title="Descargas para estudiar sin conexión">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 21h16"/></svg>
+          <span class="bar-label">Descargas</span>
+        </button>
       </div>
-    </aside>
-    <div class="workspace">
-      <header class="topbar">
-        <div id="breadcrumb">Panel de estudio</div>
-        <button id="offline" class="quiet" type="button" data-view="downloads" title="Descargas para estudiar sin conexión">Descargas</button>
-      </header>
-      <main id="principal" tabindex="-1">
-        <p role="status">Cargando el banco de estudio…</p>
-      </main>
     </div>
+  </header>
+  <main id="principal" tabindex="-1">
+    <p role="status">Cargando el banco de estudio…</p>
+  </main>
+  <nav class="dock" id="primary-nav" aria-label="Navegación principal" inert>
+    <div class="frame">
+      <button type="button" class="navitem" data-view="home" aria-current="page">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10 12 3l9 7v11h-7v-7h-4v7H3z"/></svg>Inicio
+      </button>
+      <button type="button" class="navitem" data-view="guided">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6Q8 3 2 5v15q5-2 10 1 5-3 10-1V5q-6-2-10 1v15"/></svg>Temas
+      </button>
+      <button type="button" class="navitem" data-view="study">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5H5v16h14V5h-4M9 3h6v4H9zM8 14l3 3 5-6"/></svg>Tests
+      </button>
+      <button type="button" class="navitem" data-view="review">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2"/></svg>Repaso
+      </button>
+      <button type="button" class="navitem" id="mas-toggle" aria-haspopup="dialog" aria-expanded="false" aria-controls="mas-sheet">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11h.1v1H5zM12 11h.1v1H12zM19 11h.1v1H19z"/></svg>Más
+      </button>
+    </div>
+  </nav>
+  <div id="mas-sheet" class="mas-sheet" hidden>
+    <button type="button" class="mas-backdrop" data-mas-close aria-label="Cerrar el menú Más"></button>
+    <section class="mas-panel panel" role="dialog" aria-modal="true" aria-labelledby="mas-title">
+      <div class="mas-head">
+        <h2 id="mas-title">Más</h2>
+        <button type="button" class="symbol mas-x" id="mas-close" data-mas-close aria-label="Cerrar">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <nav aria-label="Secciones secundarias">
+        <button type="button" class="tile" data-view="exam">
+          <span class="symbol"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8h14v12H7zM3 16V4h14M11 12h6m-6 4h3"/></svg></span>
+          <span class="grow"><strong>Simulacros</strong><small>Exámenes oficiales completos</small></span>
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        </button>
+        <button type="button" class="tile" data-view="agenda">
+          <span class="symbol blue"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v16H4zM4 10h16M8 3v4m8-4v4"/></svg></span>
+          <span class="grow"><strong>Convocatorias</strong><small>Fechas y plazas</small></span>
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        </button>
+        <button type="button" class="tile" data-view="cases">
+          <span class="symbol amber"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8h14v12H7zM3 16V4h14"/></svg></span>
+          <span class="grow"><strong>Supuestos</strong><small>Desarrollo, Sistemas y Soporte CyL</small></span>
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        </button>
+        <button type="button" class="tile" data-view="library">
+          <span class="symbol blue"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6Q8 3 2 5v15q5-2 10 1 5-3 10-1V5q-6-2-10 1v15"/></svg></span>
+          <span class="grow"><strong>Temario (PDF)</strong><small>Lecturas de estudio y PDF completos</small></span>
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        </button>
+        <button type="button" class="tile" data-view="priorities">
+          <span class="symbol purple"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></svg></span>
+          <span class="grow"><strong>Qué estudiar</strong><small>Prioridades según tu progreso</small></span>
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        </button>
+        <button type="button" class="tile" data-view="progress">
+          <span class="symbol"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20v-6m7 6V9m7 11V4"/></svg></span>
+          <span class="grow"><strong>Mi progreso</strong><small>Aciertos, fallos y tarjetas</small></span>
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        </button>
+        <button type="button" class="tile" data-view="downloads">
+          <span class="symbol amber"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 21h16"/></svg></span>
+          <span class="grow"><strong>Descargas</strong><small>Estudiar sin conexión</small></span>
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        </button>
+      </nav>
+      <div class="mas-theme">
+        <p class="eyebrow">Ajustes</p>
+        <h3 class="tight">Tema</h3>
+        <div class="mas-theme-options" role="radiogroup" aria-label="Tema de la aplicación">
+          <label><input type="radio" name="of-theme" value="auto"> Automático</label>
+          <label><input type="radio" name="of-theme" value="light"> Claro</label>
+          <label><input type="radio" name="of-theme" value="dark"> Oscuro</label>
+        </div>
+        <p class="sub tight">Automático sigue el modo claro u oscuro del sistema.</p>
+      </div>
+      <a href="./index.html" id="legacy-link" class="mas-legacy" hidden>Academia anterior</a>
+    </section>
   </div>
   <div id="notification" role="status" aria-live="polite"></div>
   <noscript>Activa JavaScript para usar Opofuente.</noscript>

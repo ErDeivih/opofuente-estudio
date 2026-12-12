@@ -501,6 +501,26 @@ def route_data(topic, sections, test, practical, cards, theory, related=(), edit
             "relatedQuestions": transferred}
 
 
+def _con_html_lectura(biblioteca, topic, sections):
+    """Añade ``html`` (lectura estructurada del .tex) a cada apartado.
+
+    Conserva id, orden y ``text``. Si el .tex no está o la conversión
+    falla, el HTML se genera desde ``text``: publicar nunca se rompe por
+    esto (la validación estricta sobre los 66 temas va aparte).
+    """
+    from tex_a_html import aplicar_html, html_desde_texto
+
+    ruta = biblioteca / "tex" / topic.get("program", "") / topic["id"] / "tema.tex"
+    if ruta.is_file():
+        try:
+            aplicar_html(sections, ruta.read_text(encoding="utf-8"))
+            return
+        except Exception:
+            pass
+    for section in sections:
+        section["html"] = html_desde_texto(section)
+
+
 def build_routes(root, load, directory, questions_by_topic, cases, theory):
     if not directory["pdfTopics"]:
         return {}
@@ -523,6 +543,7 @@ def build_routes(root, load, directory, questions_by_topic, cases, theory):
         sections = read_sections(biblioteca, topic, readings.get(tid, {}).get("sourcePages"))
         if not sections:
             continue
+        _con_html_lectura(biblioteca, topic, sections)
         rows = [q for q in questions_by_topic[topic["studyTopic"]] if eligible(q)]
         items = practical[tid]
         present = {q.get("studyKey") or q["id"] for q in [*rows, *items]}

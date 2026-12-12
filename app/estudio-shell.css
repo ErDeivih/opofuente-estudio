@@ -1,0 +1,98 @@
+/* Opofuente · armazón U2a: cabecera, barra inferior/sidebar, hoja «Más»,
+   Inicio y lista de temas (restiliza .guided-catalog* de estudio-tema-vista.mjs
+   sin tocar ese fichero, que es de U2b). Se carga tras estudio.css y
+   estudio-tokens.css. Selectores acotados para no romper .button antiguas. */
+.of main { padding-bottom: calc(var(--of-nav) + 32px + env(safe-area-inset-bottom)); }
+@media (min-width: 1060px) { .of main { padding-bottom: 48px; } }
+
+/* Cabecera (prototipos: .bar con logo y «Mi progreso») */
+.of .shell-bar .brand { color: var(--of-ink); }
+.of .shell-bar .brand small { display: none; }
+.of .shell-bar .action { border: 0; background: none; }
+.of .shell-bar .action.soft { background: var(--of-soft); }
+.of .shell-bar .bar-actions { display: flex; align-items: center; gap: var(--of-s2); }
+@media (max-width: 520px) {
+  .of .shell-bar #offline .bar-label { display: none; }
+}
+
+/* Barra inferior: el «Más» es un <button>, Inicio/Temas/Tests/Repaso botones
+   con data-view; reset acotado a .navitem (no global). */
+.of .dock button.navitem { border: 0; background: transparent; padding: 0; font: inherit; }
+@media (min-width: 1060px) {
+  .of .dock button.navitem { padding: 0 18px; }
+}
+
+/* Hoja «Más» */
+.of .mas-sheet { position: fixed; inset: 0; z-index: 30; }
+.of .mas-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: rgba(10, 30, 25, .45); }
+.of .mas-panel { position: absolute; left: 0; right: 0; bottom: 0; max-height: 88vh; overflow: auto; border-radius: 24px 24px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+.of .mas-head { display: flex; align-items: center; justify-content: space-between; padding: var(--of-s6) var(--of-s6) var(--of-s2); }
+.of .mas-x { border: 0; font-size: 1.3rem; line-height: 1; }
+.of .mas-panel nav .tile { width: 100%; border: 0; background: none; font: inherit; color: inherit; text-align: left; }
+.of .mas-theme { padding: var(--of-s6); border-top: 1px solid var(--of-edge); }
+.of .mas-theme-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--of-s2); margin-top: var(--of-s3); }
+.of .mas-theme-options label { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 10px 6px; border: 1px solid var(--of-edge); border-radius: var(--of-r); background: var(--of-sheet); cursor: pointer; font-weight: 600; }
+.of .mas-theme-options label:has(input:checked) { background: var(--of-soft); border-color: var(--of-brand); color: var(--of-brand); font-weight: 750; }
+.of .mas-theme-options input { accent-color: var(--of-brand); width: 20px; height: 20px; }
+.of .mas-legacy { display: block; padding: 0 var(--of-s6) var(--of-s6); color: var(--of-sub); font-weight: 650; }
+@media (min-width: 1060px) {
+  .of .mas-panel { left: 50%; right: auto; bottom: 24px; width: min(560px, 92vw); transform: translateX(-50%); border-radius: var(--of-card); }
+}
+
+/* Inicio: tiles como <button> y contenedor de 800 px (como .page) */
+.of .of-home { width: min(100%, var(--of-width)); margin-inline: auto; }
+.of .of-home button.tile { width: 100%; border: 0; background: none; font: inherit; color: inherit; text-align: left; }
+.of .of-home .home-secondary { display: flex; flex-wrap: wrap; gap: var(--of-s3); }
+.of .of-home .home-secondary .action { border: 0; }
+.of .of-home .feature .action { border: 0; }
+
+/* Lista de temas (temas.html) sobre el markup de U2b en estudio-tema-vista.mjs:
+   .guided-catalog-head, .guided-filters, .guided-topics > section >
+   .guided-topic-grid > .guided-topic (small=etiqueta T1, h3, progress, p, button).
+   La etiqueta «En curso/Leído» del prototipo no existe en ese markup: se pide
+   a U2b/orquestador en el informe. */
+.of .guided { max-width: var(--of-width); }
+.of .guided .guided-catalog-head h1 { margin-bottom: var(--of-s2); }
+.of .guided .guided-catalog-head p { color: var(--of-sub); }
+.of .guided .guided-catalog-head .button {
+  background: var(--of-brand); color: var(--of-onbrand); border: 0; border-radius: var(--of-r);
+  min-height: 48px; padding: 10px 18px; font-weight: 650;
+}
+.of .guided .guided-filters { margin-top: var(--of-s6); }
+.of .guided .guided-filters .field { color: var(--of-ink); display: flex; flex-direction: column; align-items: stretch; }
+.of .guided .guided-filters :is(select, input) {
+  background: var(--of-sheet); color: var(--of-ink); border: 1px solid var(--of-sub);
+  border-radius: var(--of-r); min-height: 54px;
+}
+.of .guided .guided-topics > section {
+  background: var(--of-sheet); border: 1px solid var(--of-edge); border-radius: var(--of-card);
+  box-shadow: var(--of-shadow); overflow: hidden; margin-top: var(--of-s6);
+}
+.of .guided .guided-topics > section > h2 { padding: 18px 22px 10px; font-size: 1.18rem; }
+.of .guided .guided-topic-grid { display: block; margin-top: 0; }
+.of .guided .guided-topic {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; column-gap: 16px; align-items: center;
+  padding: 18px 22px; background: transparent; border: 0; border-radius: 0; box-shadow: none;
+}
+.of .guided .guided-topic + .guided-topic { border-top: 1px solid var(--of-edge); }
+.of .guided .guided-topic > small:first-child {
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px;
+  background: var(--of-soft); color: var(--of-brand); font: 700 .8rem var(--of-ui); white-space: nowrap;
+}
+.of .guided .guided-topic h3 { margin: 0; }
+.of .guided .guided-topic progress { grid-column: 1 / -1; margin-top: 6px; }
+.of .guided .guided-topic p { grid-column: 2 / -1; margin: 4px 0 0; color: var(--of-sub); font-size: .94rem; }
+.of .guided .guided-topic > button, .of .guided .guided-topic > small:last-child {
+  grid-row: 1; grid-column: 3; align-self: center; margin: 0;
+}
+.of .guided .guided-topic > button {
+  background: var(--of-brand); color: var(--of-onbrand); border: 0; border-radius: var(--of-r);
+  min-height: 48px; padding: 10px 18px; font-weight: 650; white-space: nowrap;
+}
+.of .guided .guided-topic > small:last-child { color: var(--of-sub); max-width: 12rem; text-align: right; }
+@media (max-width: 620px) {
+  .of .guided .guided-topic { grid-template-columns: 44px minmax(0, 1fr); gap: 6px 12px; padding: 16px 12px; }
+  .of .guided .guided-topic > button, .of .guided .guided-topic > small:last-child {
+    grid-row: auto; grid-column: 2; justify-self: start; text-align: left; margin-top: 6px;
+  }
+}

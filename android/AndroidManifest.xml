@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="es.opofuente.tablet" android:versionCode="12" android:versionName="1.4.4">
+    package="es.opofuente.tablet" android:versionCode="13" android:versionName="1.5.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
     <uses-permission android:name="android.permission.INTERNET" />
     <application android:allowBackup="false" android:icon="@mipmap/ic_launcher"

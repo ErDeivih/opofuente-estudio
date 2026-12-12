@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  answerGuided, guidedQuestions, guidedSummary, makeGuidedAttempt, sampleGuided, validGuidedStudy,
+  answerGuided, guidedQuestions, guidedSummary, makeGuidedAttempt, percentOf, routeNodeState,
+  sampleGuided, sectionReadingHtml, termPattern, validGuidedStudy, weakestGroup,
 } from "../app/estudio-tema.mjs";
 
 const rows = Array.from({ length: 19 }, (_, i) => ({
@@ -74,5 +75,50 @@ test("guarda los resultados por apartado e ignora respuestas repetidas o de otra
   const exported = { id: "b1-t02", updated: 126, section: "a", positions: { a: 10 }, read: ["a"], active: {}, history: [summary] };
   assert.ok(validGuidedStudy(exported));
   assert.ok(!validGuidedStudy({ ...exported, positions: { a: -1 } }));
+});
+
+test("la lectura prefiere el html estructurado y cae a text si falta o está vacío", () => {
+  assert.equal(sectionReadingHtml({ html: '<section class="box" data-box="clave"><h3>Clave</h3></section>' }),
+    '<section class="box" data-box="clave"><h3>Clave</h3></section>');
+  assert.equal(sectionReadingHtml({ text: ["párrafo"], html: "  " }), null);
+  assert.equal(sectionReadingHtml({ text: ["párrafo"] }), null);
+  assert.equal(sectionReadingHtml(null), null);
+});
+
+test("el nodo de la ruta resume leído, control en curso y pendiente", () => {
+  const base = { read: false, done: null, active: null, hasQuestions: true, sinControl: false, current: false };
+  assert.deepEqual(routeNodeState(base), { label: "Por leer", tone: "muted", done: false, current: false });
+  assert.equal(routeNodeState({ ...base, read: true }).label, "Falta el control");
+  assert.equal(routeNodeState({ ...base, read: true }).tone, "amber");
+  assert.equal(routeNodeState({ ...base, read: true, sinControl: true }).label, "Leído");
+  const done = routeNodeState({ ...base, read: true, done: { correct: 3, total: 5 } });
+  assert.equal(done.label, "Leído · 3/5");
+  assert.equal(done.done, true);
+  const active = routeNodeState({ ...base, current: true, active: { answers: [{}, {}], items: [{}, {}, {}, {}, {}] } });
+  assert.equal(active.label, "Control en curso · 2/5");
+  assert.equal(active.current, true);
+});
+
+test("percentOf y weakestGroup alimentan el resultado", () => {
+  assert.equal(percentOf(12, 15), 80);
+  assert.equal(percentOf(1, 3), 33);
+  assert.equal(percentOf(0, 0), 0);
+  const groups = [
+    { section: "a", title: "Amparo", total: 3, correct: 1 },
+    { section: "b", title: "Corona", total: 2, correct: 2 },
+    { section: "c", title: "Título I", total: 3, correct: 2 },
+  ];
+  assert.equal(weakestGroup(groups).section, "a");
+  assert.equal(weakestGroup(groups.map(g => ({ ...g, correct: g.total }))), null);
+  assert.equal(weakestGroup([]), null);
+});
+
+test("termPattern encuentra siglas con plural y variante en mayúscula, sin pegar palabras", () => {
+  const pattern = termPattern([["CE", "Constitución Española", "Texto de 1978"], ["amparo", "Recurso", "Vía"]]);
+  assert.ok(pattern instanceof RegExp);
+  const found = [..."La CE y los amparos protegen; CELO no es sigla.".matchAll(pattern)].map(m => m[1]);
+  assert.deepEqual(found, ["CE", "amparo"]);
+  assert.equal(termPattern([]), null);
+  assert.equal(termPattern(null), null);
 });
 

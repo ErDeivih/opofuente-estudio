@@ -9,7 +9,7 @@ const main = document.querySelector("main");
 const breadcrumb = document.querySelector("#breadcrumb");
 const notification = document.querySelector("#notification");
 const url = new URL("./estudio-datos/", import.meta.url);
-const labels = { home: "Panel de estudio", guided: "Estudiar tema", study: "Tests", review: "Repaso", exam: "Simulacros", agenda: "Convocatorias",
+const labels = { home: "Inicio", guided: "Temas", study: "Tests", review: "Repaso", exam: "Simulacros", agenda: "Convocatorias",
   cases: "Supuestos", "open-practice": "Práctica escrita", library: "Temario", priorities: "Qué estudiar", progress: "Mi progreso",
   session: "Sesión", results: "Corrección", downloads: "Descargas" };
 const number = new Intl.NumberFormat("es-ES", { useGrouping: "always" });
@@ -124,17 +124,49 @@ function studySample(rows, count, prioritizeRecent = false) {
   }).slice(0, count);
 }
 
+const masViews = ["exam", "agenda", "cases", "library", "priorities", "progress", "downloads"];
 function setMain(view, html, focus = true) {
   if (activeView === "guided" && view !== "guided") guided.leave();
   activeView = view;
-  breadcrumb.textContent = labels[view];
-  get("nav-toggle")?.setAttribute("aria-expanded", "false");
-  document.querySelectorAll("[data-view]").forEach(btn => {
+  if (breadcrumb) breadcrumb.textContent = labels[view] ?? "";
+  closeMasSheet();
+  document.querySelectorAll("#primary-nav [data-view]").forEach(btn => {
     if (btn.dataset.view === view) btn.setAttribute("aria-current", "page");
     else btn.removeAttribute("aria-current");
   });
+  const masToggle = get("mas-toggle");
+  if (masToggle) {
+    if (masViews.includes(view)) masToggle.setAttribute("aria-current", "page");
+    else masToggle.removeAttribute("aria-current");
+  }
   main.innerHTML = html;
   if (focus) main.focus();
+}
+
+/* Tema claro/oscuro/automático y hoja «Más» (U2a, armazón). */
+const themeKey = "opofuente-tema-v1";
+function savedTheme() {
+  try { return localStorage.getItem(themeKey) || "light"; } catch { return "light"; }
+}
+function applyTheme(value) {
+  try { localStorage.setItem(themeKey, value); } catch { /* Solo cambia esta sesión. */ }
+  if (value === "light" || value === "dark") document.documentElement.dataset.theme = value;
+  else document.documentElement.removeAttribute("data-theme");
+  document.querySelectorAll('input[name="of-theme"]').forEach(input => { input.checked = input.value === value; });
+}
+function openMasSheet() {
+  const sheet = get("mas-sheet"), toggle = get("mas-toggle");
+  if (!sheet) return;
+  sheet.hidden = false;
+  toggle?.setAttribute("aria-expanded", "true");
+  get("mas-close")?.focus();
+}
+function closeMasSheet(restoreFocus = false) {
+  const sheet = get("mas-sheet"), toggle = get("mas-toggle");
+  if (!sheet || sheet.hidden) return;
+  sheet.hidden = true;
+  toggle?.setAttribute("aria-expanded", "false");
+  if (restoreFocus) toggle?.focus();
 }
 
 function metrics(entries) {
@@ -206,39 +238,125 @@ function clearSavedPractice(state) {
   try { localStorage.removeItem(practiceKey); } catch { /* Almacenamiento bloqueado. */ }
 }
 
-function home() {
+async function home() {
   const due = [...cards.values()].filter(card => progress.isDue(card)).length;
   const resumePack = [...savedDownloads.values()].flatMap(item => [packPractice(item), packPractice(item, true)]).filter(Boolean)
     .sort((a, b) => b.savedAt - a.savedAt)[0];
   const standard = savedPractice();
   const saved = (resumePack?.savedAt ?? 0) > (standard?.savedAt ?? 0) ? resumePack : standard;
-  const sections = [
-    ["study", "Configurar test", "Elige programa, bloque, tema o concepto."],
-    ["cases", "Resolver un supuesto", "Desarrollo, Sistemas y Soporte CyL."],
-    ["library", "Abrir el temario", "Lecturas de estudio, esquemas y PDF completos."],
-    ["review", "Repasar", due ? `${number.format(due)} pendientes` : "Preguntas falladas, dudas y tarjetas."],
-  ];
-  setMain("home", `
-    <section class="hero">
-      <h1>Estudio</h1>
-      <div class="actions">
-        ${saved ? button(`Continuar · pregunta ${saved.index + 1}`, "resume-practice", "primary") : ""}
-        ${pausedExam ? button("Continuar simulacro", "resume-exam") : ""}
-        <button type="button" class="button primary" data-go="guided">Estudiar tema</button>
-        ${button("Test rápido", "quick", "hero-secondary")}${button("Tarjetas rápidas", "home-cards", "hero-secondary")}
-        <button type="button" class="button hero-secondary" data-go="downloads">${android ? "Biblioteca sin conexión" : savedDownloads.size ? "Mis descargas" : "Preparar descargas"}</button>
+  let recentTopic = null, recentState = null;
+  try {
+    const records = await progress.allGuidedStudies();
+    const topics = directory?.pdfTopics?.filter(t => t.guided) ?? [];
+    recentState = records.filter(row => row.section).sort((a, b) => b.updated - a.updated)
+      .find(row => topics.some(t => t.id === row.id)) ?? null;
+    recentTopic = recentState ? topics.find(t => t.id === recentState.id) ?? null : null;
+  } catch { /* Sin progreso guiado legible: Inicio usa la práctica guardada o el estado vacío. */ }
+  const readCount = recentTopic ? Math.min(recentState?.read?.length ?? 0, recentTopic.guided.sections) : 0;
+  const pct = recentTopic && recentTopic.guided.sections ? Math.round(100 * readCount / recentTopic.guided.sections) : 0;
+  const now = new Date();
+  const dayNames = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+  const mondayOffset = (now.getDay() + 6) % 7;
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - mondayOffset);
+  const activeDays = new Set([...cards.values()].map(card => card.updated).filter(Boolean)
+    .map(ts => madridDay.format(new Date(ts))));
+  if (recentState?.updated) activeDays.add(madridDay.format(new Date(recentState.updated)));
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const date = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+    return { label: dayNames[i], day: date.getDate(), done: activeDays.has(madridDay.format(date)), today: i === mondayOffset };
+  });
+  let streak = 0;
+  for (let i = mondayOffset; i >= 0 && week[i].done; i--) streak++;
+  if (!streak) for (let i = mondayOffset - 1; i >= 0 && week[i].done; i--) streak++;
+  const todayStr = madridDay.format(now);
+  const todayCount = [...cards.values()].filter(card => card.updated && madridDay.format(new Date(card.updated)) === todayStr).length;
+  const fecha = civilDate.format(now).replace(/^\p{L}/u, c => c.toUpperCase());
+  const programLabel = libraryChoice.program === "cyl-soporte-2026" ? "Soporte CyL" : "TAI · C1";
+  const icoBookmark = `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>`;
+  const icoArrow = `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg>`;
+  const icoList = `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.1M3 12h.1M3 18h.1"/></svg>`;
+  const icoCheckCard = `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5H5v16h14V5h-4M9 3h6v4H9zM8 14l3 3 5-6"/></svg>`;
+  const icoCards = `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8h14v12H7zM3 16V4h14M11 12h6m-6 4h3"/></svg>`;
+  const icoBook = `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6Q8 3 2 5v15q5-2 10 1 5-3 10-1V5q-6-2-10 1v15"/></svg>`;
+  const icoChevron = `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>`;
+  const icoCheck = `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>`;
+  const art = `<svg class="art" viewBox="0 0 340 310" fill="none" aria-hidden="true">
+    <circle cx="209" cy="169" r="127" fill="#23594b"/><circle cx="208" cy="168" r="147" stroke="#60917b" stroke-dasharray="2 6"/>
+    <circle cx="118" cy="94" r="40" fill="#daef9e"/><path d="M10 162h118M1 170h94M255 73h71m-55-8h58M38 115h50" stroke="#548575"/>
+    <path d="M231 88V21" stroke="#d6e5bb" stroke-width="2"/><path d="M232 22q20-9 42 0v22q-23-8-42 0" fill="#d8f39c"/>
+    <path d="M92 135h284v158H92z" fill="#0c382f"/><path d="m70 135 161-61 161 61Z" fill="#e2edca"/>
+    <path d="m95 130 136-50 136 50Z" fill="#326654"/><path d="m117 126 114-41 114 41Z" fill="#95b598"/>
+    <circle cx="231" cy="110" r="14" fill="#e2edca" stroke="#23594b" stroke-width="3"/>
+    <path d="M77 138h320v7H77zm9 10h300v9H86z" fill="#a8c6a9"/>
+    <path d="M86 274h300v7H86zm-10 9h304v7H76zm-10 9h300v7H66zm-10 9h300v9H56z" fill="#a9c5a5"/>
+    <path d="M0 310q44-55 94-17 42-5 63 17" fill="#3d7963"/></svg>`;
+  const feature = recentTopic ? `
+    <section class="feature gap">${art}<div class="feature-copy">
+      <p class="eyebrow row">${icoBookmark} Continúa donde lo dejaste</p>
+      <h2 class="space">${esc(recentTopic.title)}</h2>
+      <p class="tight sub">${esc(recentTopic.label)} &nbsp; / &nbsp; ${readCount}/${recentTopic.guided.sections} apartados leídos</p>
+      <div class="gap split sub"><span>Lectura del tema</span><strong>${pct} %</strong></div>
+      <div class="tight"><progress aria-label="Lectura del tema" value="${readCount}" max="${recentTopic.guided.sections}"></progress></div>
+      <div class="gap row"><button type="button" class="action lime" id="resume-guided">Continuar lectura ${icoArrow}</button></div>
+    </div></section>` : (saved || pausedExam) ? `
+    <section class="feature gap">${art}<div class="feature-copy">
+      <p class="eyebrow row">${icoBookmark} Continúa donde lo dejaste</p>
+      <h2 class="space">${esc(saved?.title ?? "Simulacro en curso")}</h2>
+      ${saved ? `<p class="tight sub">Pregunta ${saved.index + 1} de la tanda guardada</p>` : ""}
+      <div class="gap row">
+        ${saved ? `<button type="button" class="action lime" id="resume-practice">Continuar · pregunta ${saved.index + 1} ${icoArrow}</button>` : ""}
+        ${pausedExam ? `<button type="button" class="action lime" id="resume-exam">Continuar simulacro ${icoArrow}</button>` : ""}
       </div>
-      ${saved?.title ? `<p class="resume-topic muted">${esc(saved.title)}</p>` : ""}
+    </div></section>` : `
+    <section class="feature gap">${art}<div class="feature-copy">
+      <p class="eyebrow row">${icoBookmark} Empieza tu estudio</p>
+      <h2 class="space">Elige un tema y lee por apartados</h2>
+      <p class="tight sub">Lectura guiada con un control de 5 preguntas al final de cada apartado.</p>
+      <div class="gap row"><button type="button" class="action lime" data-go="guided">Ver temas ${icoArrow}</button></div>
+    </div></section>`;
+  setMain("home", `
+  <div class="of-home">
+    <div class="split wrap"><div><p class="eyebrow">${esc(fecha)}</p><h1>Tu estudio de hoy</h1></div><span class="label">${esc(programLabel)}</span></div>
+    ${feature}
+    <div class="split gap"><h2>Después de leer</h2><button type="button" class="action link" id="home-index">${icoList} Ver índice</button></div>
+    <div class="panel tight">
+      <button type="button" class="tile" id="home-control">
+        <span class="symbol">${icoCheckCard}</span>
+        <span class="grow"><strong>${recentTopic ? "Control del apartado" : "Estudia un tema"}</strong><small>${recentTopic ? "5 preguntas sobre lo que acabas de leer" : "Lee un apartado y haz su control de 5 preguntas"}</small></span>
+        ${icoChevron}
+      </button>
+      <button type="button" class="tile" id="home-cards">
+        <span class="symbol amber">${icoCards}</span>
+        <span class="grow"><strong>${due ? `${number.format(due)} tarjetas pendientes` : "Tarjetas de repaso"}</strong><small>${due ? "Repaso programado para hoy" : "Sin pendientes para hoy"}</small></span>
+        ${icoChevron}
+      </button>
+      <button type="button" class="tile" id="home-next"${recentTopic ? "" : ' data-go="guided"'}>
+        <span class="symbol blue">${icoBook}</span>
+        <span class="grow"><strong>${recentTopic ? "Esquema del tema" : "Temas del programa"}</strong><small>${recentTopic ? `Tema en curso · ${readCount}/${recentTopic.guided.sections} apartados leídos` : "TAI y Soporte Informático CyL por bloques"}</small></span>
+        ${icoChevron}
+      </button>
+    </div>
+    <div class="home-secondary gap">
+      <button type="button" class="action soft" id="quick">Test rápido</button>
+      <button type="button" class="action soft" data-go="downloads">${android ? "Biblioteca sin conexión" : savedDownloads.size ? "Mis descargas" : "Preparar descargas"}</button>
+    </div>
+    <section class="panel pad gap" id="semana">
+      <div class="split wrap"><h2>Esta semana</h2><span class="label">${streak ? `${streak} ${streak === 1 ? "día seguido" : "días seguidos"}` : "Sin racha aún"}</span></div>
+      <div class="week gap">${week.map(day => `<div class="day">${day.label}<b class="${day.done ? "done " : ""}${day.today ? "today" : ""}"${day.done ? ' aria-label="Día de estudio"' : ""}>${day.done ? icoCheck : day.day}</b></div>`).join("")}</div>
+      <div class="split gap"><strong>Objetivo diario</strong><span class="sub">${todayCount} de 15 preguntas</span></div>
+      <div class="tight"><progress aria-label="Objetivo diario" value="${Math.min(todayCount, 15)}" max="15"></progress></div>
     </section>
-    <div class="dashboard-grid">${sections.map(([view, title, help]) =>
-      `<button type="button" class="launch" data-go="${view}"><span><strong>${title}</strong><small>${help}</small></span><span aria-hidden="true">›</span></button>`
-    ).join("")}</div>`);
+  </div>`);
   get("quick").onclick = () => loadSession("study", async () => {
     const pool = await questions();
     return { title: "Test rápido", newOnly: true, rows: studySample(pendingQuestions(pool.filter(inStudyBank), pool, cards), 15, "official") };
   });
   get("home-cards").onclick = startQuickCards;
   if (pausedExam) get("resume-exam").onclick = resumeExam;
+  if (recentTopic) get("resume-guided").onclick = () => guided.open(recentTopic.id, true);
+  get("home-control").onclick = () => recentTopic ? guided.open(recentTopic.id, false) : go("guided");
+  if (recentTopic) get("home-next").onclick = () => guided.open(recentTopic.id, true);
+  get("home-index").onclick = () => recentTopic ? guided.open(recentTopic.id, false) : go("guided");
   if (saved) get("resume-practice").onclick = async () => {
     if (saved.packId) return startDownloadTest(savedDownloads.get(saved.packId), saved.packShort, saved);
     const stamp = ++launchVersion;
@@ -2656,7 +2774,7 @@ function renderLibraryStatus() {
 async function init() {
   if (location.protocol === "file:") return;
   directory = await json("indice.json", false);
-  if (android) get("offline").textContent = "Biblioteca";
+  if (android) { const offlineLabel = get("offline")?.querySelector(".bar-label"); if (offlineLabel) offlineLabel.textContent = "Biblioteca"; }
   checkStudyConnection();
   window.addEventListener("online", checkStudyConnection);
   window.addEventListener("offline", checkStudyConnection);
@@ -2691,9 +2809,18 @@ async function init() {
     event.preventDefault();
     go(target.dataset.view || target.dataset.go || "home");
   });
-  get("nav-toggle")?.addEventListener("click", event => {
-    const toggle = event.currentTarget;
-    toggle.setAttribute("aria-expanded", String(toggle.getAttribute("aria-expanded") !== "true"));
+  const masSheet = get("mas-sheet");
+  get("mas-toggle")?.addEventListener("click", () => masSheet?.hidden ? openMasSheet() : closeMasSheet(true));
+  masSheet?.addEventListener("click", event => {
+    if (event.target.closest("[data-mas-close]")) closeMasSheet(true);
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && masSheet && !masSheet.hidden) closeMasSheet(true);
+  });
+  masSheet?.querySelectorAll('input[name="of-theme"]').forEach(input => {
+    const theme = savedTheme();
+    input.checked = input.value === (["light", "dark"].includes(theme) ? theme : "auto");
+    input.addEventListener("change", () => applyTheme(input.value));
   });
   document.addEventListener("keydown", event => {
     const key = event.key.toLowerCase();
@@ -2726,8 +2853,9 @@ async function init() {
     renderSession();
     startClock();
   } else home();
-  document.querySelector(".sidebar nav").inert = false;
-  document.querySelector('.sidebar [data-view="progress"]').disabled = false;
+  const primaryNav = get("primary-nav");
+  if (primaryNav) primaryNav.inert = false;
+  document.querySelectorAll('[data-view="progress"]').forEach(btn => { btn.disabled = false; });
 }
 
 init().catch(error => {

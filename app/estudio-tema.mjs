@@ -117,6 +117,57 @@ export function answerGuided({ id, index, choice, correct, now }, attempt) {
   return { ...attempt, answers: [...attempt.answers, { choice, correct, date: now }] };
 }
 
+// --- U2b: helpers puros de presentación (sin DOM) ---
+
+// Devuelve el HTML estructurado del apartado si U1 ya lo generó; si no, null
+// (la vista cae entonces a `text` con el renderizador de lectura existente).
+export function sectionReadingHtml(section) {
+  const html = section?.html;
+  return typeof html === "string" && html.trim() ? html : null;
+}
+
+// Estado visible de un nodo de la ruta: etiqueta, tono y si es el nodo actual.
+export function routeNodeState({ read, done, active, hasQuestions, sinControl, current }) {
+  if (active && !done) return { label: `Control en curso · ${active.answers.length}/${active.items.length}`, tone: "blue", done: false, current: true };
+  if (done) return { label: `Leído · ${done.correct}/${done.total}`, tone: "", done: true, current: Boolean(current) };
+  if (read && hasQuestions && !sinControl) return { label: "Falta el control", tone: "amber", done: false, current: Boolean(current) };
+  if (read) return { label: "Leído", tone: "muted", done: false, current: Boolean(current) };
+  return { label: "Por leer", tone: "muted", done: false, current: Boolean(current) };
+}
+
+export function percentOf(correct, total) {
+  return total > 0 ? Math.round(100 * correct / total) : 0;
+}
+
+// Grupo con peor proporción de aciertos entre los que tienen fallos (para
+// «Empieza por …» en el resultado). Null si no hay fallos.
+export function weakestGroup(groups) {
+  let weakest = null;
+  for (const group of groups ?? []) {
+    if (!group?.total || group.correct >= group.total) continue;
+    if (!weakest) { weakest = group; continue; }
+    const ratio = group.correct / group.total, bestRatio = weakest.correct / weakest.total;
+    if (ratio < bestRatio || (ratio === bestRatio && group.total - group.correct > weakest.total - weakest.correct)) weakest = group;
+  }
+  return weakest;
+}
+
+// Patrón de siglas/términos del glosario, con las mismas reglas que
+// glossaryLookup de estudio-orientacion.mjs (nombres por longitud, variante
+// con mayúscula inicial y plural opcional fuera del grupo capturado).
+export function termPattern(entries) {
+  const names = new Set();
+  for (const row of entries ?? []) {
+    const name = row?.[0];
+    if (typeof name !== "string" || !name) continue;
+    names.add(name);
+    if (/^\p{Ll}/u.test(name)) names.add(name[0].toUpperCase() + name.slice(1));
+  }
+  const sorted = [...names].sort((a, b) => b.length - a.length);
+  if (!sorted.length) return null;
+  return new RegExp(String.raw`(?:^|[^\p{L}\p{N}_])(${sorted.map(name => name.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&")).join("|")})(?:s)?(?![\p{L}\p{N}_])`, "gu");
+}
+
 export function validGuidedStudy(row) {
   const id = value => typeof value === "string" && /^[\w:.-]+$/.test(value);
   const time = value => Number.isFinite(value) && value >= 0;

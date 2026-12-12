@@ -136,6 +136,15 @@ def test_topic_examples_prefer_anchored_officials():
     assert route["examples"][0]["id"] == "anclada"
 
 
+def test_route_data_preserves_html_and_drops_internal_fields():
+    cert = section("cert", "Certificados", html="<p>Lectura <strong>estructurada</strong>.</p>")
+    route = route_data({"id": "b1", "studyTopic": "b1"}, [cert], [], [], [], {})
+    assert cert["html"] == "<p>Lectura <strong>estructurada</strong>.</p>"
+    assert route["sections"][0]["html"] == cert["html"]
+    for field in ("source", "level", "terms", "lastPage"):
+        assert field not in cert
+
+
 def test_empty_mapas_section_is_merged_and_title_gets_accent(tmp_path):
     file = tmp_path / "topic.pdf"
     with pymupdf.open() as pdf:
