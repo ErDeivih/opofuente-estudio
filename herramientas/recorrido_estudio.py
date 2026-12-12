@@ -38,6 +38,10 @@ def heading(value):
     return re.sub(r"^\d+(?:\.\d+)*\.?\s+", "", plain(value)).strip()
 
 
+def normalize_title(value):
+    return re.sub(r"\bTitulo\b", "Título", value)
+
+
 def words(value):
     return {match for match in phrase(value).split() if len(match) >= 3 and not match.isdigit()} - WORDS
 
@@ -81,7 +85,7 @@ def read_sections(biblioteca, topic, reading_pages):
             if info.get("nameddest"):
                 point = point * pdf_page.transformation_matrix
             y = point.y / pdf_page.rect.height
-            marks[(page, round(y, 4))] = {"title": title, "terms": [], "level": level}
+            marks[(page, round(y, 4))] = {"title": normalize_title(title), "terms": [], "level": level}
         for source in topic.get("sections", []):
             page, offset = source["page"], source["offset"]
             if page not in reading_pages:
@@ -90,7 +94,7 @@ def read_sections(biblioteca, topic, reading_pages):
                            if p[0] == page and abs(p[1] - offset) <= .028
                            and heading(item["title"]) == heading(source["heading"])), None)
             key = nearby or (page, offset)
-            marks[key] = {"title": marks.get(key, {}).get("title", source["heading"]),
+            marks[key] = {"title": normalize_title(marks.get(key, {}).get("title", source["heading"])),
                           "terms": source.get("terms", []), "source": source, "level": 1}
         # Los rótulos del esquema o del resumen que comparten destino se
         # integran en el apartado contiguo, sin producir un control vacío.
@@ -188,7 +192,18 @@ def read_sections(biblioteca, topic, reading_pages):
                 if box["text"] not in seen_boxes:
                     section["essential"].append(box)
                     seen_boxes.add(box["text"])
-        return [s for s in sections if s["text"]]
+        # Los apartados «Mapas mentales» casi vacíos (el mapa es una imagen)
+        # se funden en el anterior: no cuentan como lectura ni rompen el avance.
+        kept = []
+        for section in sections:
+            if not section["text"]:
+                continue
+            if plain(section["title"]).startswith("mapas mentales") and len(" ".join(section["text"])) < 120:
+                if kept and section.get("lastPage") is not None and kept[-1].get("lastPage") is not None:
+                    kept[-1]["lastPage"] = max(kept[-1]["lastPage"], section["lastPage"])
+                continue
+            kept.append(section)
+        return kept
 
 
 def section_index(sections):
@@ -203,6 +218,46 @@ def section_index(sections):
         frequency.update(significant)
     weights = {word: 1 + log((1 + len(sections)) / count) for word, count in frequency.items()}
     return vocabulary, weights
+
+
+def _stem_word(word):
+    if len(word) > 4 and word.endswith("es"):
+        return word[:-2]
+    if len(word) > 4 and word.endswith("s"):
+        return word[:-1]
+    return word
+
+
+def content_words(text):
+    return {_stem_word(word) for word in words(text or "")}
+
+
+def topic_union(sections):
+    union = set()
+    for section in sections:
+        union |= content_words(section["title"])
+        for text in section["text"]:
+            union |= content_words(text)
+        for item in section["essential"]:
+            union |= content_words(item.get("text", ""))
+    return union
+
+
+def foreign_groups(entries, *, min_size=8, max_mean_own=2.5, min_mean_diff=3.0):
+    """Grupos (examen, tema) cuyas preguntas sin ancla apenas tocan su tema
+    y tocan mucho otro del mismo programa: etiquetado ajeno sistemático."""
+    groups = defaultdict(list)
+    for exam, topic, qid, own, other in entries:
+        groups[(exam, topic)].append((own, other, qid))
+    foreign = set()
+    for items in groups.values():
+        if len(items) < min_size:
+            continue
+        mean_own = sum(item[0] for item in items) / len(items)
+        mean_other = sum(item[1] for item in items) / len(items)
+        if mean_own <= max_mean_own and mean_other - mean_own >= min_mean_diff:
+            foreign.update(qid for _, _, qid in items)
+    return foreign
 
 
 def section_match(question, sections, index=None, *, topic_id=None, related=False):
@@ -288,12 +343,12 @@ def exam_pattern(question):
     return "Pide distinguir la alternativa que encaja con la formulación exacta."
 
 
-def examples(rows, editorial_exams):
+def examples(rows, editorial_exams, anchored=frozenset()):
     official = [q for q in rows if q.get("exam") and q["exam"] not in editorial_exams and not q.get("collectionAuthor")
                 and q.get("proof") not in {"practica", "ampliacion", "propuesta"}]
     picked = []
     patterns, keys = set(), set()
-    for q in sorted(official, key=lambda q: (not bool(q.get("w")), -(q.get("year") or 0), q["id"])):
+    for q in sorted(official, key=lambda q: (q["id"] not in anchored, not bool(q.get("w")), -(q.get("year") or 0), q["id"])):
         pattern = exam_pattern(q)
         key = q.get("studyKey") or q["id"]
         if key in keys:
@@ -360,6 +415,40 @@ def route_data(topic, sections, test, practical, cards, theory, related=(), edit
                     candidates[key].append(q)
                     transferred.append(q)
 
+    # Segundo intento para apartados sin control o con control escaso: enlaza
+    # las preguntas del tema más afines que no alcanzaron el ancla principal.
+    vocabulary, weights = index
+    original_counts = {sid: len(rows) for sid, rows in candidates.items()}
+    second_chance = []
+    for q in test:
+        if q["id"] in by_section:
+            continue
+        stem_words = words(phrase(q["e"]))
+        choice_words = words(phrase(q["o"][q["c"]]))
+        distinct = {word for word in stem_words if weights.get(word, 0) > 1.4}
+        scored = []
+        for section in sections:
+            terms = vocabulary[section["id"]]
+            overlap = terms & distinct
+            if len(overlap) < 2:
+                continue
+            all_terms = terms & (stem_words | choice_words)
+            strength = sum(weights[word] for word in overlap) + .35 * sum(weights[word] for word in all_terms - overlap)
+            strength /= max(1, log(5 + len(terms), 24))
+            scored.append((strength, section["id"]))
+        if not scored:
+            continue
+        scored.sort(reverse=True)
+        if scored[0][0] >= 2.0 and (len(scored) == 1 or scored[0][0] >= scored[1][0] * 1.10):
+            second_chance.append((scored[0][0], q, scored[0][1]))
+    for _, q, sid in sorted(second_chance, key=lambda item: -item[0]):
+        if q["id"] in by_section:
+            continue
+        cap = 5 if original_counts.get(sid, 0) == 0 else 3
+        if len(candidates[sid]) < cap:
+            by_section[q["id"]] = sid
+            candidates[sid].append(q)
+
     def preferred(q):
         return (not bool(q.get("w")), not bool(q.get("exam")), -(q.get("year") or 0), q["id"])
 
@@ -367,10 +456,12 @@ def route_data(topic, sections, test, practical, cards, theory, related=(), edit
         sid = section["id"]
         rows = sorted(candidates[sid], key=preferred)
         section["questionIds"] = [q["id"] for q in rows]
+        if not rows:
+            section["sinControl"] = True
         exams = {q["exam"] for q in rows if q.get("exam") and q["exam"] not in editorial_exams}
         section["weight"] = 1 + min(4, len(exams)) + int(any(
             box["type"] in {"Trampa", "Dato clave"} for box in section["essential"]))
-        section["examples"] = examples([*rows, *practical_sections[sid]], editorial_exams)
+        section["examples"] = examples([*rows, *practical_sections[sid]], editorial_exams, set(by_section))
         if not section["essential"]:
             for q in rows[:2]:
                 note = theory.get(q.get("theory"), {})
@@ -406,7 +497,7 @@ def route_data(topic, sections, test, practical, cards, theory, related=(), edit
         if len(essential) >= 5:
             break
     return {"sections": sections, "essential": essential, "cards": cards, "questionSections": by_section,
-            "examples": examples([*test, *practical, *transferred], editorial_exams), "practical": practical,
+            "examples": examples([*test, *practical, *transferred], editorial_exams, set(by_section)), "practical": practical,
             "relatedQuestions": transferred}
 
 
@@ -426,6 +517,7 @@ def build_routes(root, load, directory, questions_by_topic, cases, theory):
                 practical[topic_id].append({**q, "guidedCase": case["id"]})
     routes = {}
     editorial_exams = {exam["id"] for exam in directory["exams"] if exam.get("keyOrigin") == "editorial"}
+    prepared = []
     for topic in directory["pdfTopics"]:
         tid = topic["id"]
         sections = read_sections(biblioteca, topic, readings.get(tid, {}).get("sourcePages"))
@@ -446,9 +538,40 @@ def build_routes(root, load, directory, questions_by_topic, cases, theory):
         case_ids = {q["guidedCase"] for q in items}
         route["cases"] = {case["id"]: {k: case[k] for k in ("studyTitle", "context", "figure") if case.get(k)}
                           for case in cases if case["id"] in case_ids}
-        topic["guided"] = {"sections": len(sections), "checkpoints": sum(bool(s["questionIds"]) for s in sections),
-                           "cards": len(cards[tid]), "questions": len(rows) + len(items) + len(route["relatedQuestions"])}
         route["testIds"] = [q["id"] for q in rows]
+        prepared.append((topic, sections, rows, items, route))
+    # Grupos (examen, tema) etiquetados en otro tema: sus preguntas sin ancla
+    # salen del test final y de los ejemplos del índice.
+    unions = {topic["id"]: topic_union(route["sections"]) for topic, _, _, _, route in prepared}
+    word_topics = defaultdict(set)
+    for tid, union in unions.items():
+        for word in union:
+            word_topics[word].add(tid)
+    programs = {topic["id"]: topic.get("program") for topic, _, _, _, _ in prepared}
+    entries = []
+    for topic, _, rows, _, route in prepared:
+        tid = topic["id"]
+        for q in rows:
+            if q["id"] in route["questionSections"] or not q.get("exam"):
+                continue
+            stem = content_words(q["e"])
+            own = len(stem & unions[tid])
+            counts = Counter()
+            for word in stem:
+                for other_id in word_topics.get(word, ()):
+                    if other_id != tid and programs.get(other_id) == topic.get("program"):
+                        counts[other_id] += 1
+            entries.append((q["exam"], tid, q["id"], own, max(counts.values(), default=0)))
+    foreign = foreign_groups(entries)
+    for topic, sections, rows, items, route in prepared:
+        tid = topic["id"]
+        if foreign:
+            route["testIds"] = [qid for qid in route["testIds"] if qid not in foreign]
+            pool = [q for q in [*rows, *items, *route["relatedQuestions"]] if q["id"] not in foreign]
+            route["examples"] = examples(pool, editorial_exams, set(route["questionSections"]))
+        topic["guided"] = {"sections": len(sections), "checkpoints": sum(bool(s["questionIds"]) for s in sections),
+                           "cards": len(cards[tid]),
+                           "questions": len(route["testIds"]) + len(items) + len(route["relatedQuestions"])}
         routes[tid] = route
     return routes
 

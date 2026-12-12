@@ -2,6 +2,12 @@ import { questionKey } from "./estudio-recorrido.mjs";
 
 const sizeOf = { checkpoint: 5, final: 15 };
 
+// Dos preguntas con el mismo enunciado salvo las cifras son la misma plantilla.
+const templateOf = question => {
+  const text = (question.e || "").toLowerCase().replace(/\d+/g, "#").replace(/\s+/g, " ").trim().slice(0, 160);
+  return text || `:${question.id}`;
+};
+
 export function guidedQuestions(route, rows) {
   const tests = new Map(rows.map(q => [q.id, q]));
   const added = (route.relatedQuestions ?? []).map(q => [q.id, q]);
@@ -29,9 +35,11 @@ export function sampleGuided(route, bank, kind, sectionId, previous = [], random
     return { question, section, rank: -Math.log(Math.max(Number.EPSILON, 1 - random())) / (exam * reasons * freshness) };
   });
   const available = row => !picked.has(questionKey(row.question));
+  const templates = new Set();
   const take = row => {
     if (!row) return;
     const { question, section } = row;
+    templates.add(templateOf(question));
     picked.add(questionKey(question));
     counts.set(section, (counts.get(section) ?? 0) + 1);
     result.push({ id: question.id, section: section ?? null, title: sections.get(section)?.title ?? "Sin apartado identificado" });
@@ -40,8 +48,14 @@ export function sampleGuided(route, bank, kind, sectionId, previous = [], random
     pool.sort((a, b) => Number(Boolean(b.question.w?.some(Boolean))) - Number(Boolean(a.question.w?.some(Boolean))) ||
       Number(seen.has(a.question.id)) - Number(seen.has(b.question.id)) || a.rank - b.rank);
     for (const row of pool) {
-      if (available(row)) take(row);
       if (result.length >= sizeOf.checkpoint) break;
+      if (available(row) && !templates.has(templateOf(row.question))) take(row);
+    }
+    if (result.length < sizeOf.checkpoint) {
+      for (const row of pool) {
+        if (available(row)) take(row);
+        if (result.length >= sizeOf.checkpoint) break;
+      }
     }
     return result;
   }
@@ -61,8 +75,10 @@ export function sampleGuided(route, bank, kind, sectionId, previous = [], random
     take(practical);
   }
   while (result.length < sizeOf.final) {
-    const candidates = remaining();
-    if (!candidates.length) break;
+    const all = remaining();
+    if (!all.length) break;
+    const fresh = all.filter(row => !templates.has(templateOf(row.question)));
+    const candidates = fresh.length ? fresh : all;
     const theory = candidates.filter(row => !row.question.guidedCase);
     const mix = theory.length ? theory : candidates;
     const uncovered = mix.filter(row => row.section && !counts.has(row.section));

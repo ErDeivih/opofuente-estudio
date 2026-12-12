@@ -714,6 +714,9 @@ def main():
         h = huella(tex, (PLANTILLA / "opo.sty").read_text(encoding="utf-8"))
         destino = PDF / pid / f"{tid}.pdf"
         previo = indice["temas"].get(f"{pid}/{tid}", {})
+        if (dirt / "tema.editado").exists() and destino.exists():
+            # Revisión cruzada del 12-12-2026: el tema.tex se editó a mano; no se regenera.
+            return pid, tid, previo
         if not args.todo and previo.get("huella") == h and destino.exists():
             return pid, tid, previo
         (dirt / "tema.tex").write_text(tex, encoding="utf-8")

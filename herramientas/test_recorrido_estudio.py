@@ -1,9 +1,10 @@
+from collections import Counter
 import json
 
 import pymupdf
 
 import publicar_estudio
-from recorrido_estudio import eligible, read_sections, review_cards, route_data, section_match
+from recorrido_estudio import anchor_id, eligible, foreign_groups, normalize_title, read_sections, review_cards, route_data, section_match
 
 
 def question(qid, **extra):
@@ -97,4 +98,57 @@ def test_imported_case_figure_is_added_to_the_offline_publication(monkeypatch, t
     assert svg.endswith(".svg") and png.endswith(".png")
     assert (output / "figuras" / png).read_bytes() == b"synthetic-image"
     assert all(q["context"] == f"![Esquema](figuras/{png})\n![Diagrama](figuras/{svg})" for q in targets)
+
+
+def test_title_without_accent_is_normalized_without_changing_anchor():
+    assert normalize_title("Titulo V – Del Gobierno") == "Título V – Del Gobierno"
+    assert anchor_id("Titulo V – Del Gobierno", Counter()) == anchor_id("Título V – Del Gobierno", Counter())
+
+
+def test_foreign_groups_flags_only_systematic_mislabels():
+    entries = ([("ajeno", "b1-t03", f"a{i}", 1.8, 6.2) for i in range(8)]
+               + [("legitimo", "b3-t05", f"l{i}", 6.6, 11.1) for i in range(8)]
+               + [("corto", "b4-t01", f"c{i}", 0.0, 9.0) for i in range(7)])
+    assert foreign_groups(entries) == {f"a{i}" for i in range(8)}
+
+
+def test_second_chance_links_affine_questions_and_marks_empty_sections():
+    filler = " ".join(f"relleno{i}" for i in range(120))
+    escaso = section("escaso", "Apartado escaso",
+                     text=[f"ballena telescopio {filler}", f"ballena telescopio {filler}"])
+    principal = section("principal", "Principal", text=["Texto principal del tema."])
+    vacio = section("vacio", "Sin preguntas", text=["Contenido sin relacion alguna."])
+    bank = [question("anchor", pdfSection="Principal"),
+            question("afine", e="¿Qué hacen la ballena y el telescopio en el ejemplo?")]
+    route = route_data({"id": "b1", "studyTopic": "b1"}, [escaso, principal, vacio], bank, [], [], {})
+    assert "afine" in escaso["questionIds"]
+    assert route["questionSections"]["afine"] == "escaso"
+    assert principal["questionIds"] == ["anchor"] and "sinControl" not in principal
+    assert vacio["questionIds"] == [] and vacio["sinControl"] is True
+
+
+def test_topic_examples_prefer_anchored_officials():
+    cert = section("cert", "Certificados digitales", terms=["certificado digital"])
+    bank = [question("sin-ancla", e="¿Qué significa un faro submarino costero?", exam="oficial",
+                     year=2026, w=[None, "No alumbra", "No flota"]),
+            question("anclada", pdfSection="Certificados digitales", exam="oficial", year=2020)]
+    route = route_data({"id": "b1", "studyTopic": "b1"}, [cert], bank, [], [], {})
+    assert route["examples"][0]["id"] == "anclada"
+
+
+def test_empty_mapas_section_is_merged_and_title_gets_accent(tmp_path):
+    file = tmp_path / "topic.pdf"
+    with pymupdf.open() as pdf:
+        page = pdf.new_page()
+        page.insert_text((60, 110), "Primera parte")
+        page.insert_text((60, 140), "Texto de la primera parte con contenido suficiente.")
+        page.insert_text((60, 320), "Mapas mentales")
+        page.insert_text((60, 350), "Resumen esencial")
+        page.insert_text((60, 520), "Titulo V – De las relaciones")
+        page.insert_text((60, 550), "Texto del titulo quinto con contenido suficiente.")
+        pdf.set_toc([[1, "Primera parte", 1, 100], [1, "Mapas mentales", 1, 310],
+                     [1, "Titulo V – De las relaciones", 1, 510]])
+        pdf.save(file)
+    sections = read_sections(tmp_path, {"pdf": file.name, "quickPage": 1}, [1])
+    assert [s["title"] for s in sections] == ["Primera parte", "Título V – De las relaciones"]
 

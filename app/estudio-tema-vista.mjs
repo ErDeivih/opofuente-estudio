@@ -190,7 +190,9 @@ export function createGuidedView({ main, render, directory, loadPack, packAvaila
       const overviewButton = () => button("Índice del tema", "overview");
       const readButton = () => button(current?.section ? "Continuar lectura" : "Empezar lectura", "read", lastChapter, true);
       const overviewStart = () => button("Volver a la lectura", "read", lastChapter);
-      const finalButton = () => button(current?.active.final ? "Continuar test final" : "Test final del tema", "start", "final", true);
+      const finalCount = new Set([...bank.values()].map(questionKey)).size;
+      const finalButton = () => button(current?.active.final ? "Continuar test final" :
+        finalCount < 15 ? `Test final del tema (${finalCount} preguntas)` : "Test final del tema", "start", "final", true);
 
       async function stopReading() {
         const tracked = observer;
@@ -214,7 +216,7 @@ export function createGuidedView({ main, render, directory, loadPack, packAvaila
           <section class="guided-section-index"><h2>Apartados</h2><ol>
           ${route.sections.map(s => {
             const done = latest(current, "checkpoint", s.id);
-            const checkpoint = done ? ` · Control ${done.correct}/${done.total}` : current?.active[s.id] ? " · Control empezado" : "";
+            const checkpoint = done ? ` · Control ${done.correct}/${done.total}` : current?.active[s.id] ? " · Control empezado" : s.sinControl ? " · Sin control" : "";
             return `<li>${button(s.title, "read", s.id)}<small>${current?.read.includes(s.id) ? "Leído" : "Por leer"}${checkpoint}</small></li>`;
           }).join("")}</ol></section>
           ${essentials(route.essential)}
@@ -258,7 +260,7 @@ export function createGuidedView({ main, render, directory, loadPack, packAvaila
               `${countCheckpoint(section)} ${countCheckpoint(section) === 1 ? "pregunta vinculada" : "preguntas vinculadas"} a este apartado.`}</p>
             ${actions(button(attempted ? "Retomar comprobación" : done ? "Repetir comprobación" : "Empezar comprobación", "start", sid, true),
               done ? button("Ver resultado", "result", done.id) : "", button(done ? nextLabel : "Dejar para después", "next", sid))}` :
-              `<p>Aún no hay preguntas vinculadas a este apartado.</p>${actions(button(nextLabel, "next", sid, true))}`}
+              `<p>${section.sinControl ? "Sin control enlazado: " : ""}Aún no hay preguntas vinculadas a este apartado.</p>${actions(button(nextLabel, "next", sid, true))}`}
             </section>
             <footer class="guided-reader-foot">${index ? button("Apartado anterior", "read", route.sections[index - 1].id) : ""}
               ${button(nextLabel, "next", sid)}</footer>

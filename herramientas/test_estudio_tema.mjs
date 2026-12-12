@@ -38,6 +38,21 @@ test("el test mezcla apartados, favorece examen e incluye supuestos disponibles"
   for (const section of ["a", "b", "c"]) assert.ok(selected.some(item => item.section === section));
 });
 
+test("el control no repite la misma plantilla de enunciado", () => {
+  const plantilla = n => `Un SELECT usa UNION ALL con ${n} filas y FETCH FIRST ${n} ROWS ONLY. ¿Cuántas devuelve?`;
+  const rows2 = [
+    ...Array.from({ length: 4 }, (_, i) => ({ id: "t" + i, e: plantilla(i + 3) })),
+    { id: "u1", e: "¿Qué devuelve una intersección?" }, { id: "u2", e: "¿Qué hace EXCEPT?" },
+    { id: "u3", e: "¿Cómo ordena ORDER BY?" }, { id: "u4", e: "¿Qué filtra HAVING?" },
+  ];
+  const route2 = { ...route, testIds: rows2.map(row => row.id), practical: [], relatedQuestions: [],
+    sections: [{ id: "a", title: "Apartado", weight: 1, questionIds: rows2.map(row => row.id) }] };
+  const selected = sampleGuided(route2, guidedQuestions(route2, rows2), "checkpoint", "a", [], random);
+  assert.equal(selected.length, 5);
+  assert.ok(selected.filter(item => item.id.startsWith("t")).length <= 2);
+  assert.ok(selected.filter(item => item.id.startsWith("u")).length >= 3);
+});
+
 test("un banco corto conserva el tamaño disponible sin duplicar registros", () => {
   const small = guidedQuestions(route, rows.slice(0, 2));
   assert.equal(sampleGuided(route, small, "checkpoint", "a", [], random).length, 1);
