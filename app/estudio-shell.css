@@ -42,6 +42,7 @@
 /* Inicio: tiles como <button> y contenedor de 800 px (como .page) */
 .of .of-home { width: min(100%, var(--of-width)); margin-inline: auto; }
 .of .of-home button.tile { width: 100%; border: 0; background: none; font: inherit; color: inherit; text-align: left; }
+.of .of-home #home-index { padding-inline: 14px; margin-right: 6px; }
 .of .of-home .home-secondary { display: flex; flex-wrap: wrap; gap: var(--of-s3); }
 .of .of-home .home-secondary .action { border: 0; }
 .of .of-home .feature .action { border: 0; }

@@ -397,12 +397,13 @@ const external = (href, name) => href?.startsWith("https://") ?
 function agenda() {
   const data = directory.convocatorias;
   const today = madridDay.format(new Date());
-  setMain("agenda", heading("Convocatorias") + `
+  setMain("agenda", heading("Convocatorias") + `<div class="of-extras">
     <div class="agenda-list">
       ${data.events.map(event => {
         const status = today < event.start ? "Próxima inscripción" : today <= event.end ? "Inscripción abierta" : "Inscripción cerrada";
+        const statusClass = today < event.start ? "is-next" : today <= event.end ? "is-open" : "is-closed";
         return `<section class="panel">
-          <div class="agenda-heading"><h2>${esc(event.title)}</h2><span>${status}</span></div>
+          <div class="agenda-heading"><h2>${esc(event.title)}</h2><span class="agenda-status ${statusClass}">${status}</span></div>
           <dl class="agenda-dates">
             <div><dt>Apertura</dt><dd>${esc(dayLabel(event.start))}</dd></div>
             <div><dt>Cierre</dt><dd>${esc(dayLabel(event.end))}</dd></div>
@@ -424,7 +425,7 @@ function agenda() {
         <ul class="agenda-sources">${data.sources.map(source => `<li>${external(source.url, source.title)}</li>`).join("")}</ul>
       </section>
       <p class="muted">Fuentes consultadas el ${esc(dayLabel(data.checked))}.</p>
-    </div>`);
+    </div></div>`);
 }
 
 function examArchive(form) {
@@ -540,7 +541,7 @@ function studyTopicOptions(available) {
 
 function studySetup() {
   setMain("study", heading("Tests") + `
-    <form id="study-form" class="panel">
+    <form id="study-form" class="panel pr-setup">
       <div class="form-grid">
         <label class="field">Programa<select name="scope">${option("", "Todos los programas")}${option("tai", "TAI 2026")}
           ${option("cyl", "Soporte informático · Castilla y León")}${option("technical", "Tecnología de otros exámenes C1")}</select></label>
@@ -676,7 +677,7 @@ function studySetup() {
 }
 
 function examSetup() {
-  setMain("exam", heading("Simulacro cronometrado", "Puedes cambiar o dejar en blanco las respuestas hasta que entregues.") + `
+  setMain("exam", heading("Simulacro cronometrado", "Puedes cambiar o dejar en blanco las respuestas hasta que entregues.") + `<div class="of-extras">
     <form id="exam-form" class="panel">
       <div class="form-grid">
         <label class="field span-two">Origen<select name="origin">
@@ -700,7 +701,7 @@ function examSetup() {
       </form>
       <p class="muted" id="archive-count" role="status" tabindex="-1"></p>
       <div id="archive-results"></div>
-    </section>`);
+    </section></div>`);
   const form = get("exam-form");
   form.elements.origin.onchange = () => {
     const official = Boolean(form.elements.origin.value);
@@ -761,7 +762,7 @@ function reviewSetup() {
   const wrong = all.filter(c => c.last === false);
   const errata = all.filter(c => c.errata);
   setMain("review", heading("Repaso") + `
-    <section class="panel">
+    <section class="panel pr-review">
       ${metrics([["Programadas o en duda", number.format(due.length)], ["Última respuesta fallada", number.format(wrong.length)], ["Erratas marcadas", number.format(errata.length)]])}
       <div class="actions">
         ${button("Tarjetas rápidas", "review-cards")}
@@ -798,7 +799,7 @@ let lastCaseTrack = "";
 let lastCaseStatus = "pending";
 
 function caseSetup() {
-  setMain("cases", heading("Supuestos") + `
+  setMain("cases", heading("Supuestos") + `<div class="of-extras">
     <div class="download-tabs" aria-label="Tipo de supuesto">
       <button type="button" class="button quiet" id="cases-test" aria-pressed="true">Tipo test</button>
       <button type="button" class="button quiet" id="cases-written" aria-pressed="false">Escritos</button>
@@ -810,7 +811,7 @@ function caseSetup() {
         <option value="done">Resueltos</option></select></label>
       <label class="field">Buscar<input id="case-search" type="search" placeholder="Número o materia"></label></div>
     <p class="muted bank-coverage" id="case-count"></p>
-    <div id="case-results"></div>`);
+    <div id="case-results"></div></div>`);
   let written = false;
   let completed = {};
   const track = get("case-track"), term = get("case-search"), results = get("case-results");
@@ -832,7 +833,7 @@ function caseSetup() {
       rows.sort((a, b) => Number(b.track === selected[1]) - Number(a.track === selected[1]));
     }
     results.innerHTML = rows.length ? `<div class="question-list">${rows.map(item =>
-      `<button type="button" data-case="${esc(item.id)}"><strong>${esc(displayCase(item))}</strong>
+      `<button type="button" class="case-row${solved(item) ? " is-solved" : ""}" data-case="${esc(item.id)}"><strong>${esc(displayCase(item))}</strong>
       <small>${item.count} ${written ? "ejercicios" : "preguntas"}${item.track ? ` · ${esc(item.track)}` : ""}${item.partial ? " · fragmento" : ""}${solved(item) ? " · resuelto" : ""}</small></button>`).join("")}</div>` :
       '<p class="muted">No hay supuestos en esta selección.</p>';
   };
@@ -936,7 +937,7 @@ async function prepareCase(id, pack = undefined) {
     if (saved && !found.questions[saved.index]) saved = null;
     const themes = (guide?.topics ?? []).map(pdfTopicFor).filter(pdfAvailable);
     const amplified = found.questions.filter(q => q.ampliacion).length;
-    setMain("cases", heading(esc(displayCase(found))) + `
+    setMain("cases", heading(esc(displayCase(found))) + `<div class="of-extras">
       <div class="case-workspace">
         <section class="panel"><h2>Enunciado</h2><div class="reading">${readingText(found.context)}</div>
         ${amplified ? `<p class="muted case-amplified">${amplified} de las ${found.questions.length} preguntas son ampliaciones originales, no oficiales, que completan el supuesto.</p>` : ""}
@@ -950,7 +951,7 @@ async function prepareCase(id, pack = undefined) {
         </aside>
       </div>
       <div class="actions">${button(saved ? `Continuar · pregunta ${saved.index + 1}` : "Empezar las preguntas", "start-case", "primary")}${button(pack ? "Volver a descargas" : "Volver a los supuestos", "back-case")}
-      ${pack || android ? "" : `<button type="button" class="button quiet" data-pack-go="caso-${esc(id)}">Descargar supuesto</button>`}</div>`);
+      ${pack || android ? "" : `<button type="button" class="button quiet" data-pack-go="caso-${esc(id)}">Descargar supuesto</button>`}</div></div>`);
     const notes = get("case-notes");
     const status = get("draft-status");
     const save = async () => {
@@ -1010,7 +1011,7 @@ async function openPractice(id, pack = undefined) {
     return pdfAvailable(target) ? { target, section: sectionForQuestion(question, target) } : null;
   });
   const practiceBlocks = [...new Set(found.questions.map(question => question.practiceBlock).filter(Boolean))];
-  setQuestionMain("open-practice", heading(esc(displayCase(found))) + `
+  setQuestionMain("open-practice", heading(esc(displayCase(found))) + `<div class="of-extras">
     <section class="panel">
       <div class="actions written-actions">${button("Salir del supuesto", "open-practice-back", "quiet")}
       <button type="button" class="button" id="written-complete" aria-pressed="false">Marcar resuelto</button>
@@ -1034,7 +1035,7 @@ async function openPractice(id, pack = undefined) {
       ${sources.length ? `<details class="topic-sources"><summary>Fuentes (${sources.length})</summary>
         <ul>${sources.map(item => `<li><a href="${esc(item.url)}" target="_blank" rel="noopener">${esc(item.label || item.url)}</a></li>`).join("")}</ul></details>` : ""}
       ${pack || android ? "" : `<button type="button" class="button quiet" data-pack-go="escrito-${esc(id)}">Descargar supuesto</button>`}
-    </section>`);
+    </section></div>`);
   get("open-practice-back").onclick = () => go(pack ? "downloads" : "cases");
   const complete = get("written-complete");
   const setComplete = resolved => {
@@ -1560,7 +1561,7 @@ function priorityView() {
     "b3-t09": "Enfoques clásicos y ágiles e integración continua",
     "b4-t03": "Computación en la nube y modelos de servicio",
   };
-  setMain("priorities", heading("Qué estudiar") + `
+  setMain("priorities", heading("Qué estudiar") + `<div class="of-extras">
     <section class="panel exam-roadmap" id="tai-roadmap">
       <h2>TAI 2026 · Ingreso libre</h2>
       <p>Hasta 80 preguntas de temario y 20 del supuesto elegido. Cada parte vale 50 puntos y exige 25.
@@ -1584,7 +1585,7 @@ function priorityView() {
       <details class="priority-method"><summary>Cómo se calculan estas prioridades</summary>
         <p>Se cuentan series de examen y preguntas distintas en la muestra. Una pregunta puede tocar varios temas. Las referencias complementarias incluyen otras oposiciones, series sin plantilla definitiva y ADAMS. Un tema nuevo puede tener pocas coincidencias. El orden personal usa tu último resultado y los repasos pendientes.</p>
       </details>
-    </section><div id="priority-list"></div>`);
+    </section><div id="priority-list"></div></div>`);
   get("tai-roadmap").onclick = event => {
     const topic = event.target.closest("[data-roadmap-topic]");
     if (topic) chooseTopicPractice(pdfTopicFor(topic.dataset.roadmapTopic)).catch(error => notify(error.message));
@@ -1746,7 +1747,7 @@ function library() {
       <a class="source" href="${esc(program.url)}" target="_blank" rel="noopener">Programa oficial</a>
       <details><summary>Materias comunes</summary>${list(program.id + "-comun-")}</details>
       <details><summary>Materias específicas</summary>${list(program.id + "-especifico-")}</details></details>`).join("");
-  setMain("library", heading("Temario") + pdfShelf() + `<details class="panel complementary" ${directory.pdfBase ? "" : "open"}>
+  setMain("library", heading("Temario") + `<div class="of-extras">` + pdfShelf() + `<details class="panel complementary" ${directory.pdfBase ? "" : "open"}>
     <summary>Lectura web y material complementario</summary>
     ${blocks.map(b => `<details><summary>${esc(b.name)}</summary>${
       b.id === "cyl" ? `${cylProgram}<details><summary>Técnico Superior · programa de 2025</summary>
@@ -1756,7 +1757,7 @@ function library() {
       Recursos generales del bloque</button>` : ""}`
     }</details>`).join("")}
     <section id="reading"></section>
-  </details>`);
+  </details></div>`);
   bindPdfShelf();
   let selection = 0;
   main.querySelectorAll("[data-topic]").forEach(btn => {
@@ -1795,7 +1796,7 @@ async function progressView() {
     const distinct = eligible && new Set(eligible.map(questionKey)).size;
     const resolved = [...directory.cases, ...directory.openCases].filter(item => completions[item.id] > 0).length;
     const rows = exams.sort((a, b) => b.date - a.date).slice(0, 12);
-    setMain("progress", heading("Mi progreso") + `
+    setMain("progress", heading("Mi progreso") + `<div class="of-extras">
       <section class="panel">
         ${metrics([["Preguntas practicadas", number.format(all.filter(c => c.attempts).length)],
           ["Respuestas registradas", number.format(attempts)], ["Aciertos", attempts ? `${score.format(hits / attempts * 100)} %` : "—"]])}
@@ -1806,9 +1807,9 @@ async function progressView() {
         <div class="actions">${button("Exportar progreso", "export")} ${button("Importar progreso", "import")}
           <input type="file" accept=".json,application/json" id="import-file" hidden></div>
       </section>
-      ${rows.length ? `<section class="panel"><h2>Últimos simulacros</h2>
+      ${rows.length ? `<section class="panel progress-exams"><h2>Últimos simulacros</h2>
         <ul>${rows.map(row => `<li>${esc(row.title)} · ${new Date(row.date).toLocaleDateString("es-ES")} ·
-        ${score.format(row.score)} de ${number.format(row.correct + row.wrong + row.blank)} puntos netos</li>`).join("")}</ul></section>` : ""}`, false);
+        ${score.format(row.score)} de ${number.format(row.correct + row.wrong + row.blank)} puntos netos</li>`).join("")}</ul></section>` : ""}</div>`, false);
     get("export").onclick = async () => {
       try {
         const data = await progress.exportProgress();
@@ -2157,7 +2158,7 @@ function renderSession(focus = true, afterAnswer = false) {
       <div class="reading">${readingText(caseText)}</div></details>` : ""}
     ${!caseText && !s.context && q.context && !(inlineFigure && reveal) ? `<details class="panel context question-context${inlineFigure ? " question-figure" : ""}" ${reveal ? "" : "open"}>
       <summary>${inlineFigure ? "Figura del enunciado" : "Contexto"}</summary><div class="reading">${readingText(q.context)}</div></details>` : ""}
-    <div class="session-grid ${s.compact ? "compact-session" : ""}">
+    <div class="session-grid ${s.compact ? "compact-session" : ""} ${!exam && s.mode !== "cases" ? "pr-session" : ""}">
       <article class="question-panel">
         ${questionMeta(q, !exam)}
         ${reveal ? correctedQuestion(q, chosen) + questionCode(q) : `<h1 class="question-title">${questionPrompt(q.e)}</h1>
@@ -2398,7 +2399,7 @@ function showResult() {
   const assisted = Object.keys(result.consulted ?? {}).filter(i => Number.isInteger(result.answers[i])).length;
   const more = result.topicPractice;
   setMain("results", heading(exam ? "Resultado del simulacro" : "Sesión terminada", esc(title)) + `
-    <section class="panel result-panel">
+    <section class="panel result-panel ${mode === "study" || mode === "review" ? "pr-result" : ""}">
       ${metrics([["Aciertos", r.correct], ["Fallos", r.wrong], ["En blanco", r.blank]])}
       ${answered ? `<p class="result-rate"><strong>${score.format(100 * r.correct / answered)} %</strong> de aciertos entre las respondidas</p>` : ""}
       ${assisted ? `<p>${assisted} con consulta de apuntes. Volverán en Repaso.</p>` : ""}
@@ -2436,7 +2437,7 @@ function resultQuestion(index) {
   clearQuestionPdf(result);
   setQuestionMain("results", `
     ${questionPosition("Corrección", index + 1, result.questions.length)}
-    <div class="session-grid"><article class="question-panel">
+    <div class="session-grid ${result.mode === "study" || result.mode === "review" ? "pr-session" : ""}"><article class="question-panel">
       ${questionMeta(q, true)}${correctedQuestion(q, choice)}</article>
       <aside class="insight" aria-label="Explicación">${answerBody(q, choice, false, result.context)}</aside>
     </div>
@@ -2474,7 +2475,7 @@ function packRow(pack, saved = false, hasMisses = false) {
   const management = `${pack.kind !== "escrito" && hasMisses ? print(["missed", "Repasar falladas"]) : ""}
     ${pending && pending.file !== pack.file && studyOnline() ? print(["download", "Actualizar"]) : ""}
     ${print(["delete", "Borrar descarga"])}`;
-  return `<article class="download-row" data-pack-card="${esc(pack.id)}">
+  return `<article class="download-row${saved ? " is-saved" : ""}" data-pack-card="${esc(pack.id)}">
     <div><h3>${esc(pack.title)}</h3><p class="muted">${pack.count} ${pack.kind === "escrito" ? "ejercicios" : "preguntas"}
       · ${megabytes(bytes)}${saved ? ' · <strong class="ready-pack">Listo sin conexión</strong>' : ""}</p></div>
     <div class="actions">
@@ -2553,9 +2554,9 @@ let refreshDownloadConnection;
 function downloadsView() {
   if (android) {
     refreshDownloadConnection = null;
-    setMain("downloads", heading("Biblioteca sin conexión") + `<section class="panel"><p id="library-status" role="status"></p>
+    setMain("downloads", heading("Biblioteca sin conexión") + `<div class="of-extras"><section class="panel"><p id="library-status" role="status"></p>
       <progress id="library-transfer" max="100" value="0" aria-label="Descarga de la biblioteca" hidden></progress>
-      <div class="actions">${button("Temario", "library-topics", "primary")}${button("Tests", "library-tests")}${button("Supuestos", "library-cases")}</div></section>`);
+      <div class="actions">${button("Temario", "library-topics", "primary")}${button("Tests", "library-tests")}${button("Supuestos", "library-cases")}</div></section></div>`);
     get("library-topics").onclick = () => go("library");
     get("library-tests").onclick = () => go("study");
     get("library-cases").onclick = () => go("cases");
@@ -2573,7 +2574,7 @@ function downloadsView() {
   let query = "";
   let limit = 12;
   let operation = false;
-  setMain("downloads", heading("Descargas") + `
+  setMain("downloads", heading("Descargas") + `<div class="of-extras">
     <section class="panel download-panel">
       <nav class="download-tabs" id="download-tabs" aria-label="Tipo de material">
         ${[["tema", "Temas"], ["bloque", "Tests por bloque"], ["caso", "Supuestos"]].map(([key, title]) =>
@@ -2600,7 +2601,7 @@ function downloadsView() {
         <button type="button" class="button quiet" id="remove-legacy" hidden>Borrar la antigua descarga general</button>
       </section>
       <p class="sr-only" id="download-selection" aria-live="polite"></p>
-    </section>`);
+    </section></div>`);
   const area = get("download-saved"), list = get("download-results"), formKind = get("download-kind");
   const group = get("download-group"), block = get("download-block"), search = get("download-query");
   const removeLegacy = get("remove-legacy"), catalogPanel = get("download-catalog"), devicePanel = get("download-device");

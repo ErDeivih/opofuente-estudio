@@ -349,7 +349,15 @@ def _inline_command(text, i, out, math):
     if name == "href":
         args, k2 = _args(text, k, 2)
         if len(args) == 2:
-            out.append(inline_html(args[1], math))
+            label = fold(html_to_text(inline_html(args[1]))).strip(" .:")
+            if label in ("referencia", "referencias", "fuente"):
+                # Enlace «Referencia»: el destino se muestra como fuente, no
+                # como palabra suelta al final del párrafo (en bloque la
+                # trata flush_para como pie; aquí queda el texto alternativo).
+                url = re.sub(r"\\(.)", r"\1", args[0].strip())
+                out.append(f"Fuente: {html.escape(url)}")
+            else:
+                out.append(inline_html(args[1], math))
         return k2
     if name == "hyperref":
         _, k2 = _optional(text, k)
@@ -383,6 +391,14 @@ def _inline_command(text, i, out, math):
         if args:
             tag = "strong" if name in _STRONG else "em" if name in _EM else "code"
             inner = inline_html(args[0], math) if tag != "code" else _code_text(args[0])
+            if tag in ("strong", "em"):
+                # \hl{\textbf{...}: resto} generaba <strong><strong>…:
+                # desenvolver el primer nivel anidado idéntico.
+                while inner.startswith(f"<{tag}>"):
+                    close = inner.find(f"</{tag}>", len(tag) + 2)
+                    if close < 0:
+                        break
+                    inner = inner[len(tag) + 2:close] + inner[close + len(tag) + 3:]
             if inner:
                 out.append(f"<{tag}>{inner}</{tag}>")
         return k2
@@ -482,7 +498,7 @@ def _cell_html(cell):
             content, _ = _braced(cell, k)
             colspan = int(m.group(1))
             cell = content
-    blocks = parse_blocks(cell)
+    blocks = parse_blocks(cell, nested=True)
     if not blocks:
         return "", colspan
     if len(blocks) == 1 and blocks[0].startswith("<p>"):
@@ -495,12 +511,31 @@ def _cell_html(cell):
     return inner, colspan
 
 
+def _header_count(rows, header_at):
+    """Filas de cabecera: las anteriores a \\midrule o, sin regla, una
+    primera fila con todas sus celdas no vacías en negrita (tablas tipo
+    ``\\textbf{Formato} & \\textbf{Dimensiones}``, matriz de confusión)."""
+    if header_at is not None:
+        count = sum(1 for idx, _ in rows if idx < header_at)
+        return 0 if count == len(rows) else count
+    if len(rows) >= 2:
+        cells = rows[0][1]
+        nonempty = [value for value, _ in cells if html_to_text(value)]
+        if len(cells) >= 2 and len(nonempty) >= 2 and all(
+                re.fullmatch(r"<strong>.*</strong>", value, re.S) for value in nonempty):
+            return 1
+    return 0
+
+
 def _rows_to_table(rows, header_count, esquema_title=None):
     """rows: lista de listas de (html, colspan)."""
     def render_row(cells, tag):
         tds = []
         for value, colspan in cells:
             attr = f' colspan="{colspan}"' if colspan and colspan > 1 else ""
+            if tag == "th":
+                # La cabecera ya va en negrita por CSS: sin <strong> duplicado.
+                value = re.sub(r"^<strong>(.*)</strong>$", r"\1", value, flags=re.S)
             tds.append(f"<{tag}{attr}>{value}</{tag}>")
         return "<tr>" + "".join(tds) + "</tr>"
 
@@ -563,11 +598,7 @@ def _parse_table_env(envname, inner, esquema_title=None):
     rows, header_at = _table_rows_from_body(body)
     if not rows:
         return []
-    header_count = 0
-    if header_at is not None:
-        header_count = sum(1 for idx, _ in rows if idx < header_at)
-        if header_count == len(rows):
-            header_count = 0
+    header_count = _header_count(rows, header_at)
     table = _rows_to_table([cells for _, cells in rows], header_count, esquema_title)
     blocks = []
     if caption:
@@ -588,7 +619,7 @@ def _parse_list_env(envname, inner):
         if opt is not None:
             label = opt
             chunk = chunk[k:]
-        blocks = parse_blocks(chunk)
+        blocks = parse_blocks(chunk, nested=True)
         if not blocks:
             continue
         if len(blocks) == 1 and blocks[0].startswith("<p>"):
@@ -699,11 +730,11 @@ def _skip_definition(text, i, name):
     return j
 
 
-def _env_blocks(env, inner, esquema_title=None):
+def _env_blocks(env, inner, esquema_title=None, nested=False):
     if env in BOX_ENVS:
         opt, k = _optional(inner, 0)
         title = clean_title(opt) if opt else None
-        blocks = parse_blocks(inner[k:] if opt is not None else inner)
+        blocks = parse_blocks(inner[k:] if opt is not None else inner, nested=nested)
         if not any(html_to_text(b) for b in blocks):
             return []
         return [_box(BOX_ENVS[env], title or BOX_TITLES[env], blocks)]
@@ -721,7 +752,7 @@ def _env_blocks(env, inner, esquema_title=None):
     if env == "tcolorbox":
         opt, k = _optional(inner, 0)
         title = _tcolorbox_title(opt)
-        blocks = parse_blocks(inner[k:] if opt is not None else inner)
+        blocks = parse_blocks(inner[k:] if opt is not None else inner, nested=nested)
         if title and esquema_title:
             return ([f"<h4>{html.escape(title)}</h4>"] + blocks) if blocks else []
         if title:
@@ -729,63 +760,126 @@ def _env_blocks(env, inner, esquema_title=None):
         return blocks
     if env == "tcbraster":
         opt, k = _optional(inner, 0)
-        return parse_blocks(inner[k:] if opt is not None else inner)
+        return parse_blocks(inner[k:] if opt is not None else inner, nested=nested)
     if env == "minipage":
         _, k = _optional(inner, 0)
         _, k = _args(inner, _skip_ws(inner, k), 1)
-        return parse_blocks(inner[k:])
-    return parse_blocks(inner)
+        return parse_blocks(inner[k:], nested=nested)
+    return parse_blocks(inner, nested=nested)
 
 
-def parse_blocks(text, esquema_title=None):
-    """Convierte un fragmento LaTeX en una lista de bloques HTML."""
+_LEAD_RE = re.compile(r"\s*(?:\\noindent\s*)?\\(textbf|emph|textit)\s*\{")
+_LABEL_KINDS = ("matiz de examen", "como preguntan", "ejemplo", "referencia", "fuente:")
+_INTRO_FOLDED = {fold(t) for t in INTRO}
+
+
+def parse_blocks(text, esquema_title=None, nested=False):
+    """Convierte un fragmento LaTeX en una lista de bloques HTML.
+
+    Con ``nested=True`` (ítem de lista o celda) las entradillas en negrita
+    no se convierten en caja ni en <h4>: quedan como ``<strong>`` inicial.
+    """
     text = strip_comments(text or "")
     blocks = []
     buf = []
-    pending_examen = [None]
+    pending_box = [None]
 
-    def flush_para():
-        raw = "".join(buf)
-        buf.clear()
-        raw = re.sub(r"(?<=\w)-[ \t]*\n[ \t]*(?=[a-záéíóúñü])", "", raw)
-        if not raw.strip():
-            return
+    def _emit_para(raw):
         if "\\\\" in raw and "&" in raw:
             rows, header_at = _table_rows_from_body(raw)
             wide = [r for _, r in rows if len(r) >= 2]
             if len(rows) >= 2 and len(wide) >= max(1, len(rows) // 2):
-                header_count = 0
-                if header_at is not None:
-                    header_count = sum(1 for idx, _ in rows if idx < header_at)
-                    if header_count == len(rows):
-                        header_count = 0
-                blocks.append(_rows_to_table([c for _, c in rows], header_count, esquema_title))
-                pending_examen[0] = None
+                blocks.append(_rows_to_table([c for _, c in rows],
+                                             _header_count(rows, header_at), esquema_title))
+                pending_box[0] = None
                 return
-        m = re.match(r"\s*(?:\\noindent\s*)?\\textbf\s*\{", raw)
+        m = _LEAD_RE.match(raw)
         if m:
             title_raw, kend = _braced(raw, raw.rindex("{", m.start(), m.end()))
             title_text = clean_title(title_raw)
             rest_inline = inline_html(raw[kend:])
-            folded = fold(title_text).rstrip(".").strip()
-            if folded.startswith("matiz de examen") or folded.startswith("como preguntan"):
+            folded = fold(title_text).rstrip(".").strip().rstrip(":").strip()
+            raw_folded = fold(title_text).strip()
+            if not nested and (
+                    folded.startswith("matiz de examen") or folded.startswith("como preguntan")):
                 h3 = title_text.rstrip(".").strip()
                 inner = [f"<p>{rest_inline}</p>"] if html_to_text(rest_inline) else []
                 blocks.append(_box("examen", h3, inner))
-                pending_examen[0] = len(blocks) - 1 if not inner else None
+                pending_box[0] = len(blocks) - 1 if not inner else None
                 return
-            if title_text and not html_to_text(rest_inline):
-                blocks.append(f"<h4>{html.escape(title_text)}</h4>")
+            if not nested and (
+                    folded in ("ejemplo", "ejemplos")
+                    or raw_folded.startswith(("ejemplo.", "ejemplo:", "ejemplos.", "ejemplos:"))):
+                # «\textbf{Ejemplo}:» deja los dos puntos fuera de las llaves.
+                rest_clean = rest_inline.strip().lstrip(":").strip()
+                inner = [f"<p>{rest_clean}</p>"] if re.search(r"[^\W_]", rest_clean) else []
+                blocks.append(_box("ejemplo", BOX_TITLES["ejemplo"], inner))
+                pending_box[0] = len(blocks) - 1 if not inner else None
+                return
+            if not nested and (folded in ("referencia", "referencias")
+                               or folded.startswith("referencia ")
+                               or raw_folded.startswith("fuente:")):
+                if html_to_text(rest_inline):
+                    blocks.append(f'<p class="fuente">Fuente: {rest_inline}</p>')
+                    pending_box[0] = None
+                    return
+            if m.group(1) == "textbf" and title_text and not html_to_text(rest_inline):
+                if nested:
+                    blocks.append(f"<p><strong>{html.escape(title_text)}</strong></p>")
+                else:
+                    blocks.append(f"<h4>{html.escape(title_text)}</h4>")
                 return
         content = inline_html(raw)
         if not html_to_text(content):
             return
-        if pending_examen[0] is not None:
-            idx = pending_examen[0]
+        plain = html_to_text(content)
+        if not nested and fold(plain).strip() in ("ejemplo:", "ejemplo.", "ejemplos:", "ejemplos."):
+            blocks.append(_box("ejemplo", BOX_TITLES["ejemplo"], []))
+            pending_box[0] = len(blocks) - 1
+        elif not nested and fold(plain).rstrip(".").strip() in _INTRO_FOLDED:
+            blocks.append(f"<h4>{html.escape(plain)}</h4>")
+            pending_box[0] = None
+        elif pending_box[0] is not None:
+            idx = pending_box[0]
             blocks[idx] = blocks[idx].replace("</section>", f"<p>{content}</p></section>")
-            pending_examen[0] = None
+            pending_box[0] = None
         else:
             blocks.append(f"<p>{content}</p>")
+
+    def flush_para():
+        raw = "".join(buf)
+        buf.clear()
+        raw = re.sub(r"(?<=\w)[-‐][ \t]*\n[ \t]*(?=[a-záéíóúñü])", "", raw)
+        fuente_url = None
+        while raw.strip():
+            if not nested:
+                href_m = re.search(r"\\href\{([^{}]+)\}\{\s*(?:Referencias?|Fuente)\s*\}", raw)
+                if href_m:
+                    fuente_url = re.sub(r"\\(.)", r"\1", href_m.group(1).strip())
+                    raw = raw[:href_m.start()] + " " + raw[href_m.end():]
+                    continue
+                # Etiqueta pegada tras una frase («texto. \textbf{Matiz…}»):
+                # cerrar el párrafo previo y tratar la etiqueta aparte.
+                split_at = None
+                for lm in re.finditer(r"\\(?:noindent\s*)?\\(?:textbf|emph|textit)\s*\{", raw):
+                    prefix = raw[:lm.start()]
+                    # «texto. \smallskip\noindent\textit{Ejemplo.}»: los
+                    # comandos de espaciado no esconden el punto final.
+                    core = re.sub(r"(?:\\[a-zA-Z@]+\s*|\s)+$", "", prefix)
+                    if not core.strip() or not core.endswith((".", "!", "?", ":")):
+                        continue
+                    lraw, _ = _braced(raw, raw.rindex("{", lm.start(), lm.end()))
+                    if any(fold(clean_title(lraw)).strip().startswith(k) for k in _LABEL_KINDS):
+                        split_at = lm.start()
+                        break
+                if split_at is not None:
+                    _emit_para(raw[:split_at])
+                    raw = raw[split_at:]
+                    continue
+            _emit_para(raw)
+            break
+        if fuente_url:
+            blocks.append(f'<p class="fuente">Fuente: <code>{html.escape(fuente_url)}</code></p>')
 
     i = 0
     while i < len(text):
@@ -805,8 +899,15 @@ def parse_blocks(text, esquema_title=None):
             flush_para()
             envname = m.group(1).strip()
             inner, after = _matching_end(text, m.end(), envname)
-            blocks.extend(_env_blocks(envname, inner, esquema_title))
-            pending_examen[0] = None
+            new_blocks = _env_blocks(envname, inner, esquema_title, nested=nested)
+            if pending_box[0] is not None and new_blocks:
+                idx = pending_box[0]
+                blocks[idx] = blocks[idx].replace(
+                    "</section>", "".join(new_blocks[:1]) + "</section>")
+                blocks.extend(new_blocks[1:])
+            else:
+                blocks.extend(new_blocks)
+            pending_box[0] = None
             i = after
             continue
         m = _END_RE.match(text, i)
@@ -833,7 +934,7 @@ def parse_blocks(text, esquema_title=None):
             inner_blocks = parse_blocks(args[0]) if args else []
             if inner_blocks:
                 blocks.append(_box("clave", "Idea clave", inner_blocks))
-            pending_examen[0] = None
+            pending_box[0] = None
             i = j
             continue
         if name == "opopregunta":
@@ -849,7 +950,7 @@ def parse_blocks(text, esquema_title=None):
                     inner_blocks = inner_blocks + [f"<p><strong>Respuesta:</strong> {ans}</p>"]
             if inner_blocks:
                 blocks.append(_box("examen", "Intenta responder", inner_blocks))
-            pending_examen[0] = None
+            pending_box[0] = None
             i = j
             continue
         if name == "opoficha":
@@ -1031,11 +1132,32 @@ def _is_intro(seg):
     return seg["key"] in _INTRO_KEYS
 
 
+_DEHYPHEN_RE = re.compile(r"([^\W\d_])[-‐]\s+(?=[a-záéíóúñü])")
+
+
 def html_desde_texto(section):
-    parts = []
+    values = []
     for paragraph in section.get("text") or []:
         value = " ".join(str(paragraph).split())
+        # Partición a final de línea del PDF ya unido («ejer- cicio»):
+        # el guion no forma parte de la palabra y se retira.
+        value = _DEHYPHEN_RE.sub(r"\1", value)
         if value:
+            values.append(value)
+    # La partición también puede caer entre dos párrafos del PDF
+    # («…ejer-» + «cicio…»): se unen en un solo párrafo.
+    merged = []
+    for value in values:
+        if (merged and re.search(r"[^\W\d_][-‐]$", merged[-1])
+                and re.match(r"[a-záéíóúñü]", value)):
+            merged[-1] = merged[-1][:-1] + value
+        else:
+            merged.append(value)
+    parts = []
+    for value in merged:
+        if fold(value).rstrip(".").strip() in _INTRO_FOLDED:
+            parts.append(f"<h4>{html.escape(value)}</h4>")
+        else:
             parts.append(f"<p>{html.escape(value)}</p>")
     return "".join(parts)
 

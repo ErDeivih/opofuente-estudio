@@ -1,0 +1,256 @@
+/* Opofuente · U3a: Tests (configuración), pregunta en práctica y su corrección,
+   Repaso (FSRS) y resultados de test, con el sistema de diseño de
+   estudio-tokens.css (claro y oscuro). Se carga tras estudio.css/tokens/shell.
+   Todo acotado a las clases-envoltorio .pr-setup/.pr-review/.pr-result/
+   .pr-session que emite estudio.mjs solo en estas vistas: el simulacro y los
+   supuestos (U3b) conservan su presentación. Sin tocar lógica ni claves. */
+
+/* Paneles de las tres vistas de arranque/resultado */
+.of .pr-setup, .of .pr-review, .of .pr-result {
+  background: var(--of-sheet); color: var(--of-ink);
+  border-color: var(--of-edge); border-radius: var(--of-card); box-shadow: var(--of-shadow);
+}
+.of .pr-setup { max-width: 800px; padding: clamp(18px, 3vw, 28px); }
+.of .pr-review, .of .pr-result { max-width: 800px; }
+.of .pr-setup .muted, .of .pr-review .muted, .of .pr-result .muted { color: var(--of-sub); background: transparent; }
+.of .question-workspace:has(.pr-session) .session-hints { background: transparent; }
+
+/* Botones de estas vistas (el markup usa .button/.primary/.quiet antiguos) */
+.of .pr-setup .button, .of .pr-review .button, .of .pr-result .button,
+.of .pr-session .button, .of .pr-session .quiet {
+  min-height: 48px; padding: 10px 18px; border-radius: var(--of-r);
+  font: 650 1rem/1.3 var(--of-ui); background: var(--of-soft); color: var(--of-brand); border: 1px solid transparent;
+}
+.of .pr-setup .button.primary, .of .pr-review .button.primary, .of .pr-result .button.primary,
+.of .pr-session .button.primary {
+  background: var(--of-brand); color: var(--of-onbrand);
+}
+.of .pr-setup .button:hover, .of .pr-review .button:hover, .of .pr-result .button:hover,
+.of .pr-session .button:hover { background: var(--of-soft); }
+.of .pr-setup .button.primary:hover, .of .pr-review .button.primary:hover,
+.of .pr-result .button.primary:hover, .of .pr-session .button.primary:hover { background: var(--of-brand); opacity: .92; }
+.of .pr-setup .button.quiet, .of .pr-review .button.quiet, .of .pr-result .button.quiet,
+.of .pr-session .button.quiet, .of .pr-session .quiet {
+  background: transparent; color: var(--of-brand); padding-inline: 12px;
+}
+.of .pr-setup .button.secondary, .of .pr-session .button.secondary {
+  background: var(--of-sheet); border-color: var(--of-edge); color: var(--of-ink);
+}
+.of .pr-setup .button:disabled, .of .pr-review .button:disabled,
+.of .pr-result .button:disabled, .of .pr-session .button:disabled { opacity: .45; }
+
+/* Configuración del test (studySetup) */
+.of .pr-setup .field { color: var(--of-ink); font-weight: 650; gap: var(--of-s2); }
+.of .pr-setup .field select, .of .pr-setup .field input {
+  background: var(--of-sheet); color: var(--of-ink); border: 1px solid var(--of-sub);
+  border-radius: var(--of-r); min-height: 54px; padding: 10px 12px; font-weight: 450;
+}
+.of .pr-setup .field select:disabled, .of .pr-setup .field input:disabled { opacity: .55; }
+.of .pr-setup .actions { margin-top: var(--of-s5); gap: var(--of-s3); }
+.of .pr-setup .actions label {
+  display: inline-flex; align-items: center; gap: var(--of-s2); min-height: 48px;
+  padding: 8px 16px; border: 1px solid var(--of-edge); border-radius: var(--of-r);
+  background: var(--of-sheet); cursor: pointer; font-weight: 600;
+}
+.of .pr-setup .actions label:has(input:checked) { background: var(--of-soft); border-color: var(--of-brand); color: var(--of-brand); }
+.of .pr-setup .actions input[type="checkbox"] { accent-color: var(--of-brand); width: 20px; height: 20px; min-height: 0; }
+.of .pr-setup #available-count { color: var(--of-brand); font-weight: 700; font-size: 1.02rem; }
+.of .pr-setup .bank-coverage { margin-top: var(--of-s3); font-size: .94rem; }
+
+/* Métricas compartidas de Repaso y resultados */
+.of .pr-review .metrics, .of .pr-result .metrics {
+  background: var(--of-sheet); border: 1px solid var(--of-edge); border-radius: var(--of-r);
+}
+.of .pr-review .metrics dt, .of .pr-result .metrics dt { color: var(--of-sub); }
+.of .pr-review .metrics dd, .of .pr-result .metrics dd { color: var(--of-ink); }
+
+/* Repaso (reviewSetup) */
+.of .pr-review .actions { margin-top: var(--of-s6); gap: var(--of-s3); }
+
+/* Resultado del test (showResult en modo study/review) */
+.of .pr-result .result-rate { font-size: 1.08rem; }
+.of .pr-result .result-rate strong { color: var(--of-brand); font-size: 1.5rem; letter-spacing: -.02em; }
+.of .pr-result .result-next { background: var(--of-soft); border-radius: var(--of-card); padding: var(--of-s6); }
+.of .pr-result .result-next h2 { color: var(--of-ink); }
+.of .pr-result .actions { margin-top: var(--of-s6); gap: var(--of-s3); }
+
+/* Sesión de práctica (renderSession study/review y corrección en resultados):
+   el envoltorio .pr-session va en .session-grid; cabecera y barra de acciones
+   se acotan con :has(.pr-session) sobre .question-workspace. */
+.of .question-workspace:has(> .question-flow .pr-session) { background: var(--of-bg); }
+.of .pr-session .question-panel, .of .pr-session .insight {
+  background: var(--of-sheet); color: var(--of-ink);
+  border: 1px solid var(--of-edge); border-radius: var(--of-card); box-shadow: var(--of-shadow);
+  padding: clamp(18px, 3vw, 28px);
+}
+.of .pr-session .question-panel:has(> .corrected-option.incorrect) { background: var(--of-pink); border-color: var(--of-red); }
+.of .pr-session .question-panel:has(> .corrected-option.accepted) { background: var(--of-soft); border-color: var(--of-brand); }
+.of .pr-session .insight { border-top: 4px solid var(--of-brand); }
+.of .pr-session .insight section + section { border-top-color: var(--of-edge); }
+
+/* Cabecera de sesión y progreso */
+.of .question-workspace:has(.pr-session) .session-head { padding-block: var(--of-s2); color: var(--of-ink); }
+.of .question-workspace:has(.pr-session) .session-head strong { font-size: 1rem; }
+.of .question-workspace:has(.pr-session) .session-position { color: var(--of-sub); }
+.of .question-workspace:has(.pr-session) .session-track {
+  height: 8px; border-radius: 10px; background: var(--of-track); margin-bottom: var(--of-s2);
+}
+.of .question-workspace:has(.pr-session) .session-track::-webkit-progress-bar { background: var(--of-track); }
+.of .question-workspace:has(.pr-session) .session-track::-webkit-progress-value { background: var(--of-brand); border-radius: 10px; }
+.of .question-workspace:has(.pr-session) .session-track::-moz-progress-bar { background: var(--of-brand); border-radius: 10px; }
+
+/* Pregunta: enunciado, meta y marcado de duda/errata */
+.of .pr-session .question-title {
+  font-size: clamp(1.35rem, 3vw, 1.75rem); line-height: 1.3; letter-spacing: -.02em;
+  color: var(--of-ink); text-wrap: balance;
+}
+.of .pr-session .question-title mark { background: var(--of-sand); color: var(--of-amber); border-radius: 6px; padding: 0 5px; }
+.of .pr-session .question-meta { color: var(--of-sub); font-size: .9rem; margin-bottom: var(--of-s3); }
+.of .pr-session .question-meta > span:first-child {
+  font: 700 .78rem/1.5 var(--of-ui); text-transform: uppercase; letter-spacing: .11em; color: var(--of-brand);
+}
+.of .pr-session .mark-menu > summary {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px;
+  border: 1px solid var(--of-edge); border-radius: 30px; background: var(--of-sheet);
+  color: var(--of-brand); font-weight: 650; list-style: none;
+}
+.of .pr-session .mark-menu > summary::-webkit-details-marker { display: none; }
+.of .pr-session .marking { gap: var(--of-s2); padding-block: var(--of-s2); }
+.of .pr-session .marking button {
+  min-height: 44px; padding: 8px 16px; border-radius: 30px; border: 1px solid var(--of-edge);
+  background: var(--of-sheet); color: var(--of-ink); font-weight: 650;
+}
+.of .pr-session .question-panel .marked {
+  background: var(--of-sand) !important; color: var(--of-amber) !important; border-color: var(--of-amber) !important;
+}
+.of .pr-session .question-extra summary {
+  color: var(--of-brand); font-weight: 650; min-height: 44px; display: inline-flex; align-items: center;
+}
+.of .pr-session .reading-code {
+  background: var(--of-bg); border: 1px solid var(--of-edge); border-radius: var(--of-r);
+  padding: 14px 16px; overflow: auto; color: var(--of-ink);
+}
+.of .pr-session .recall-prompt {
+  border: 1px solid var(--of-edge); border-radius: var(--of-card); background: var(--of-soft);
+  padding: var(--of-s5) var(--of-s6); margin-top: var(--of-s6);
+}
+.of .pr-session .recall-prompt p { color: var(--of-ink); font-weight: 600; margin-bottom: var(--of-s3); }
+.of .pr-session .recall-prompt small { color: var(--of-sub); }
+.of .question-workspace:has(.pr-session) .study-aid,
+.of .question-workspace:has(.pr-session) .context {
+  background: var(--of-sheet); color: var(--of-ink); border: 1px solid var(--of-edge); border-radius: var(--of-card);
+}
+.of .question-workspace:has(.pr-session) .study-aid > summary,
+.of .question-workspace:has(.pr-session) .context > summary { color: var(--of-brand); font-weight: 700; min-height: 48px; display: flex; align-items: center; }
+
+/* Opciones (modelo pregunta.html: tarjeta, letra en círculo, estados) */
+.of .pr-session .options { display: grid; gap: 10px; margin-top: var(--of-s6); border-top: 0; }
+.of .pr-session .option {
+  display: flex; align-items: flex-start; gap: 14px; width: 100%; text-align: left;
+  border-radius: 14px; padding: 13px 18px; min-height: 62px;
+  border: 1px solid var(--of-edge); background: var(--of-sheet); color: var(--of-ink);
+  font-size: 1.1rem; line-height: 1.45;
+}
+.of .pr-session .option .letter {
+  display: grid; place-items: center; border-radius: 50%; width: 36px; height: 36px; flex: none;
+  background: var(--of-bg); color: var(--of-sub); font: 650 .95rem var(--of-ui); margin-top: 1px;
+}
+.of .pr-session .option.correct { border-color: var(--of-brand); background: var(--of-soft); }
+.of .pr-session .option.correct .letter { background: var(--of-brand); color: var(--of-onbrand); }
+.of .pr-session .option.wrong { border-color: var(--of-red); background: var(--of-pink); }
+.of .pr-session .option.wrong .letter { background: var(--of-red); color: var(--of-pink); }
+.of .pr-session .option.selected { border-color: var(--of-brand); }
+.of .pr-session .option:disabled { cursor: default; opacity: 1; }
+.of .pr-session .option-status { display: block; margin-top: 4px; font: 650 .8rem/1.3 var(--of-ui); color: var(--of-sub); }
+.of .pr-session .option.correct .option-status { color: var(--of-brand); }
+.of .pr-session .option.wrong .option-status { color: var(--of-red); }
+@media (hover: hover) {
+  .of .pr-session .option:not(:disabled):hover { border-color: var(--of-brand); background: var(--of-soft); }
+}
+
+/* Corrección: opción corregida, explicación y «por qué se descartan las demás» */
+.of .pr-session .corrected-option {
+  margin-top: var(--of-s5); padding: 14px 18px; border-radius: var(--of-r);
+  border: 1px solid var(--of-edge); border-inline-start: 4px solid var(--of-sub);
+  background: var(--of-sheet); color: var(--of-ink);
+}
+.of .pr-session .corrected-option.accepted { border-inline-start-color: var(--of-brand); background: var(--of-soft); }
+.of .pr-session .corrected-option.incorrect { border-inline-start-color: var(--of-red); background: var(--of-pink); }
+.of .pr-session .corrected-option small {
+  font: 700 .78rem/1.5 var(--of-ui); text-transform: uppercase; letter-spacing: .11em; color: var(--of-sub);
+}
+.of .pr-session .corrected-option.accepted small { color: var(--of-brand); }
+.of .pr-session .corrected-option.incorrect small { color: var(--of-red); }
+.of .pr-session .corrected-option strong { display: block; margin-top: 4px; font-size: 1.12rem; line-height: 1.4; }
+.of .pr-session .corrected-option .answer-letter { color: var(--of-brand); }
+.of .pr-session .corrected-option.incorrect .answer-letter { color: var(--of-red); }
+.of .pr-session .corrected-option .chosen-answer { color: var(--of-sub); margin-top: 8px; }
+.of .pr-session .insight h2 { color: var(--of-ink); font-size: 1.3rem; letter-spacing: -.02em; }
+.of .pr-session .insight h2:focus { outline: none; }
+.of .pr-session .answer-reading { color: var(--of-ink); line-height: 1.6; }
+.of .pr-session .answer-reading code { background: var(--of-bg); color: var(--of-ink); }
+.of .pr-session .answer-key-idea { font-size: 1.06rem; }
+.of .pr-session .answer-term { color: var(--of-sub); }
+.of .pr-session .answer-term strong { color: var(--of-brand); }
+.of .pr-session .answer-why-not { border-top-color: var(--of-edge); margin-top: var(--of-s6); padding-top: var(--of-s5); }
+.of .pr-session .answer-why-not h3 { color: var(--of-ink); font-size: 1.12rem; }
+.of .pr-session .answer-why-not li { grid-template-columns: 36px minmax(0, 1fr); gap: var(--of-s3); }
+.of .pr-session .answer-why-not .letter {
+  display: grid; place-items: center; border-radius: 50%; width: 34px; height: 34px;
+  background: var(--of-sheet); border: 1px solid var(--of-edge); color: var(--of-sub); font: 650 .85rem var(--of-ui);
+}
+.of .pr-session .answer-why-not li.chosen .letter { background: var(--of-red); border-color: var(--of-red); color: var(--of-pink); }
+.of .pr-session .answer-why-not li.chosen strong { color: var(--of-red); }
+.of .pr-session .answer-why-not li p { color: var(--of-ink); }
+.of .pr-session .answer-links { border-top-color: var(--of-edge); margin-top: var(--of-s5); gap: var(--of-s2) var(--of-s5); }
+.of .pr-session .answer-links summary { color: var(--of-brand); font-weight: 650; min-height: 48px; }
+.of .pr-session .answer-links details[open] {
+  background: var(--of-bg); border-color: var(--of-edge); border-radius: var(--of-r); padding: var(--of-s4) var(--of-s5);
+}
+.of .pr-session .answer-links details[open] > summary { border-bottom-color: var(--of-edge); }
+.of .pr-session .learning-flow li { background: var(--of-soft); color: var(--of-ink); border-radius: var(--of-r); }
+.of .pr-session .learning-flow li span { color: var(--of-sub); }
+.of .pr-session .answer-glossary dt { color: var(--of-ink); }
+.of .pr-session .answer-glossary dd { color: var(--of-sub); }
+.of .pr-session .source { color: var(--of-sub); }
+.of .pr-session #ratings .button[disabled] { opacity: .55; }
+
+/* Barra de acciones de la sesión (sobre la barra inferior del armazón) */
+.of .question-workspace:has(.pr-session) .session-actions {
+  background: var(--of-sheet); border-top: 1px solid var(--of-edge);
+  bottom: calc(var(--of-nav) + env(safe-area-inset-bottom));
+  padding: var(--of-s3) var(--of-s4); margin-top: var(--of-s5); gap: var(--of-s2) var(--of-s3);
+}
+.of .question-workspace:has(.pr-session) .session-actions .session-hints { color: var(--of-sub); margin-right: auto; }
+.of .question-workspace:has(.pr-session) .session-actions .session-hints kbd {
+  background: var(--of-bg); border: 1px solid var(--of-edge); border-radius: 6px; padding: 1px 6px;
+  font: 650 .8rem var(--of-ui); color: var(--of-sub);
+}
+.of .question-workspace:has(.pr-session) .session-actions .button,
+.of .question-workspace:has(.pr-session) .session-actions .quiet {
+  min-height: 48px; padding: 10px 18px; border-radius: var(--of-r);
+  font: 650 1rem/1.3 var(--of-ui); background: var(--of-soft); color: var(--of-brand); border: 1px solid transparent;
+}
+.of .question-workspace:has(.pr-session) .session-actions .button.primary { background: var(--of-brand); color: var(--of-onbrand); }
+.of .question-workspace:has(.pr-session) .session-actions .button.quiet,
+.of .question-workspace:has(.pr-session) .session-actions .quiet { background: transparent; color: var(--of-brand); }
+.of .question-workspace:has(.pr-session) .session-actions .button.secondary {
+  background: var(--of-sheet); border-color: var(--of-edge); color: var(--of-ink);
+}
+@media (min-width: 1060px) {
+  .of .question-workspace:has(.pr-session) .session-actions { bottom: 0; }
+}
+
+/* Estrecho: una columna, objetivos grandes */
+@media (max-width: 620px) {
+  .of .pr-setup .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .of .pr-setup, .of .pr-review, .of .pr-result { padding: 18px; }
+  .of .pr-session .question-panel, .of .pr-session .insight { padding: 18px; }
+  .of .pr-session .question-title { font-size: 1.3rem; }
+  .of .pr-session .option { flex-wrap: wrap; gap: 8px; padding: 12px 14px; font-size: 1.04rem; }
+  .of .question-workspace:has(.pr-session) .session-actions .session-hints { display: none; }
+  .of .question-workspace:has(.pr-session) .session-actions .button { flex: 1 1 auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .of .pr-setup *, .of .pr-review *, .of .pr-result *, .of .pr-session * { transition: none !important; animation: none !important; }
+}

@@ -1,10 +1,10 @@
-const SHELL_CACHE = "opofuente-estudio-shell-v7";
+const SHELL_CACHE = "opofuente-estudio-shell-v8";
 const CONTENT_CACHE = "opofuente-descargas-v1";
 const RECORD_CACHE = "opofuente-descargas-indice-v1";
 const LEGACY_CACHE = "opofuente-estudio-v1";
 const BASE = self.registration.scope;
 const SHELL = [
-  "estudio.html", "estudio.css", "estudio-tokens.css", "estudio-shell.css", "estudio-tema.css", "estudio.mjs", "estudio-progreso.mjs", "estudio-orientacion.mjs", "estudio-pdf.mjs", "estudio-recorrido.mjs",
+  "estudio.html", "estudio.css", "estudio-tokens.css", "estudio-shell.css", "estudio-tema.css", "estudio-practica.css", "estudio-extras.css", "estudio.mjs", "estudio-progreso.mjs", "estudio-orientacion.mjs", "estudio-pdf.mjs", "estudio-recorrido.mjs",
   "estudio-tema.mjs", "estudio-tema-vista.mjs", "estudio-descargas.mjs", "estudio.webmanifest", "estudio-icon-192.png", "estudio-icon-512.png",
   "vendor/ts-fsrs.mjs", "vendor/pdfjs/pdf.min.mjs", "vendor/pdfjs/pdf.worker.min.mjs",
 ];

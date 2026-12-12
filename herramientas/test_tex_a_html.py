@@ -203,6 +203,108 @@ def test_con_html_lectura_reads_the_tex_of_the_topic(tmp_path):
     assert sections[0]["html"] == "<p>Texto previo.</p>"
 
 
+def test_ejemplo_lead_becomes_ejemplo_box():
+    html = blocks("\\noindent\\textbf{Ejemplo.} Un complemento del 33\\%.\n")
+    assert 'data-box="ejemplo"><h3>Ejemplo práctico</h3><p>Un complemento del 33%.</p>' in html
+    assert "<p><strong>Ejemplo.</strong>" not in html
+
+
+def test_ejemplo_title_only_merges_next_paragraph():
+    html = blocks("\\textbf{Ejemplo:}\\par\nEl caso concreto.\n")
+    assert ('data-box="ejemplo"><h3>Ejemplo práctico</h3>'
+            "<p>El caso concreto.</p></section>") in html
+    assert "<p><strong>Ejemplo:</strong></p>" not in html
+
+
+def test_matiz_glued_after_sentence_splits_into_box():
+    html = blocks("Texto previo del párrafo. \\noindent\\textbf{Matiz de examen.} "
+                  "Distingue A de B.\n")
+    assert "<p>Texto previo del párrafo.</p>" in html
+    assert 'data-box="examen"><h3>Matiz de examen</h3><p>Distingue A de B.</p>' in html
+
+
+def test_ejemplo_inside_list_item_stays_strong_lead():
+    html = blocks("\\begin{itemize}\\item \\textbf{Ejemplo:} el bus PCI.\n"
+                  "\\item \\textbf{Las claves:}\\par\\smallskip\n"
+                  "Primero esto.\\end{itemize}\n")
+    assert 'data-box="ejemplo"' not in html
+    assert "<h4>" not in html
+    assert "<strong>Ejemplo:</strong> el bus PCI." in html
+
+
+def test_href_referencia_becomes_fuente_foot():
+    html = blocks("La firma queda así. \\quad\\href{https://www.boe.es/x}{Referencia}\n")
+    assert html == ('<p>La firma queda así.</p>'
+                    '<p class="fuente">Fuente: <code>https://www.boe.es/x</code></p>')
+
+
+def test_referencia_lead_becomes_fuente():
+    html = blocks("\\emph{Referencia:} Pregunta 37 del examen TAI 2017.\n")
+    assert html == '<p class="fuente">Fuente: Pregunta 37 del examen TAI 2017.</p>'
+
+
+def test_nested_strong_is_unwrapped():
+    html = blocks("\\hl{\\textbf{Integridad Referencial}: \"valor exacto\".}\n")
+    assert "<strong><strong>" not in html
+    assert '<strong>Integridad Referencial: &quot;valor exacto&quot;.</strong>' in html
+
+
+def test_bold_first_row_without_rule_becomes_thead():
+    html = blocks(
+        "\\begin{tabularx}{\\linewidth}{XXX}\n"
+        "\\textbf{Formato} & \\textbf{Dimensiones} & \\textbf{Características} \\\\\n"
+        "\\textbf{ATX} & 30,5cm & Estándar. \\\\\n"
+        "\\end{tabularx}\n")
+    assert "<thead><tr><th>Formato</th><th>Dimensiones</th><th>Características</th></tr></thead>" in html
+    assert "<tbody><tr><td><strong>ATX</strong></td>" in html
+
+
+def test_headerless_data_table_keeps_no_thead():
+    html = blocks(
+        "\\begin{tabularx}{\\linewidth}{XX}\n"
+        "31 de octubre de 1978 & Aprobada en las Cortes \\\\\n"
+        "6 de diciembre de 1978 & Ratificada en referéndum \\\\\n"
+        "\\end{tabularx}\n")
+    assert "<thead>" not in html and "<tbody>" in html
+
+
+def test_html_desde_texto_rejoins_hyphenated_words():
+    value = html_desde_texto({"text": ["en el ejer- cicio de sus funciona- miento."]})
+    assert value == "<p>en el ejercicio de sus funcionamiento.</p>"
+
+
+def test_html_desde_texto_intro_heading_becomes_h4():
+    value = html_desde_texto({"text": ["Esquema y claves"]})
+    assert value == "<h4>Esquema y claves</h4>"
+
+
+def test_ejemplo_colon_outside_braces_merges_next_paragraph():
+    html = blocks("\\textbf{Ejemplo}:\\par\n\nEl bus PCI cuenta esto.\n")
+    assert ('data-box="ejemplo"><h3>Ejemplo práctico</h3>'
+            "<p>El bus PCI cuenta esto.</p></section>") in html
+
+
+def test_plain_ejemplo_label_swallows_following_list():
+    html = blocks("Ejemplo:\n\\begin{itemize}\\item runlevel 3\\end{itemize}\n")
+    assert 'data-box="ejemplo"' in html and "<li>runlevel 3</li>" in html
+    assert "<p>Ejemplo:</p>" not in html
+
+
+def test_html_desde_texto_rejoins_hyphen_across_paragraphs():
+    value = html_desde_texto({"text": ["en el ejer-", "cicio de sus competencias."]})
+    assert value == "<p>en el ejercicio de sus competencias.</p>"
+
+
+def test_italic_ejemplo_and_matiz_leads_become_boxes():
+    html = blocks("Texto previo. \\smallskip\\noindent\\textit{Ejemplo.} "
+                  "Si se deniega un servicio.\n\n"
+                  "\\textit{Matiz de examen.} Distingue esto.\n")
+    assert "<p>Texto previo.</p>" in html
+    assert 'data-box="ejemplo"><h3>Ejemplo práctico</h3><p>Si se deniega un servicio.</p>' in html
+    assert 'data-box="examen"><h3>Matiz de examen</h3><p>Distingue esto.</p>' in html
+    assert "<em>Ejemplo.</em>" not in html and "<em>Matiz de examen.</em>" not in html
+
+
 def test_html_desde_texto_escapes_and_joins():
     assert html_desde_texto({"text": [" a  b ", "", "<x>"]}) == \
         "<p>a b</p><p>&lt;x&gt;</p>"

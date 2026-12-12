@@ -65,6 +65,8 @@ export function createGuidedView({ main, render, directory, loadPack, packAvaila
       if (table.parentElement?.classList.contains("gt-scroll")) return;
       const wrap = document.createElement("div");
       wrap.className = "gt-scroll";
+      wrap.tabIndex = 0;
+      wrap.setAttribute("aria-label", "Tabla con desplazamiento horizontal");
       table.parentElement.insertBefore(wrap, table);
       wrap.appendChild(table);
     });

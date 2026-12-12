@@ -9,7 +9,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from publicar_estudio import OUT, ROOT, load
 
 ASSETS = [
-    "estudio.html", "estudio.css", "estudio-tokens.css", "estudio-shell.css", "estudio-tema.css", "estudio.mjs", "estudio-progreso.mjs", "estudio-orientacion.mjs", "estudio-recorrido.mjs",
+    "estudio.html", "estudio.css", "estudio-tokens.css", "estudio-shell.css", "estudio-tema.css", "estudio-practica.css", "estudio-extras.css", "estudio.mjs", "estudio-progreso.mjs", "estudio-orientacion.mjs", "estudio-recorrido.mjs",
     "estudio-pdf.mjs", "estudio-sw.mjs", "estudio-descargas.mjs", "estudio-tema.mjs", "estudio-tema-vista.mjs",
     "estudio.webmanifest", "estudio-icon-192.png", "estudio-icon-512.png",
     "vendor/ts-fsrs.mjs", "vendor/ts-fsrs.LICENSE",
