@@ -2,7 +2,9 @@ let registration;
 
 export function enableDownloads() {
   if (!("serviceWorker" in navigator)) return false;
-  registration ??= navigator.serviceWorker.register("./estudio-sw.mjs").then(() => navigator.serviceWorker.ready);
+  registration ??= navigator.serviceWorker.register("./estudio-sw.mjs")
+    .then(() => navigator.serviceWorker.ready)
+    .catch(error => { registration = undefined; throw error; });
   return true;
 }
 

@@ -168,6 +168,145 @@ export function termPattern(entries) {
   return new RegExp(String.raw`(?:^|[^\p{L}\p{N}_])(${sorted.map(name => name.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&")).join("|")})(?:s)?(?![\p{L}\p{N}_])`, "gu");
 }
 
+// Con más de una docena de siglas pulsables en un ámbito, las pastillas
+// saturan la lectura (46 en el apartado 9 de b4-t09): la vista pasa entonces
+// a subrayado discreto (ver .gt-dense en estudio-tema.css).
+export function esGlosarioDenso(count) {
+  return Number(count) > 12;
+}
+
+// Clave de «primera aparición» del glosario (U6-G2): las variantes de
+// mayúscula inicial cuentan como el mismo término; el plural ya lo deja
+// fuera del grupo capturado termPattern.
+export function claveTermino(term) {
+  return String(term ?? "").toLowerCase();
+}
+
+// ¿La aparición ya trae su desarrollo entre paréntesis pegado? (U6-G2,
+// consenso spark 9). `antes` es el texto que precede al término y `despues`
+// el que sigue (ambos pueden unir varios nodos de texto vecinos). Hay
+// desarrollo cercano si el término va seguido de inmediato de un paréntesis
+// que cierra a ≤70 caracteres (un desarrollo de ~60 caracteres) o si el
+// término es la sigla dentro del paréntesis, «( SIGLA )», escrita tras el
+// nombre completo. Ante la duda (sin paréntesis pegado) se enlaza.
+export function desarrolloEntreParentesisCercano(antes, despues) {
+  const ahead = String(despues ?? "");
+  if (/\(\s*$/.test(String(antes ?? "")) && /^\s*\)/.test(ahead)) return true;
+  const apertura = /^\s{0,4}\(/.exec(ahead);
+  if (!apertura) return false;
+  const cierre = ahead.indexOf(")", apertura[0].length);
+  return cierre > 0 && cierre <= 70;
+}
+
+// Fuente del enunciado visible al pie del control: solo si se lee como una
+// fuente de verdad. Devuelve el texto limpio o "" para ocultarlo: hacen
+// falta al menos dos palabras largas con vocal, las cortas no pueden ser la
+// mitad o más, y se rechazan la letra suelta sin vocal (p. ej. «C»), las
+// siglas cortas sin vocal («JCM») y los marcadores con «@» («@PERDIDO …»).
+export function fuenteLegible(raw) {
+  if (typeof raw !== "string") return "";
+  const clean = raw.replace(/\s+/g, " ").trim();
+  if (clean.length < 12 || clean.includes("@")) return "";
+  const tokens = clean.split(" ").map(t => t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "")).filter(Boolean);
+  const words = tokens.filter(t => /^\p{L}+$/u.test(t));
+  const longWords = words.filter(t => t.length >= 4 && /[aeiouáéíóúü]/i.test(t));
+  if (longWords.length < 2) return "";
+  const cortas = words.filter(t => t.length < 4);
+  if (cortas.length * 2 >= words.length) return "";
+  const criptica = words.some(word =>
+    (word.length === 1 && !/^[aeiouyáéíóúü]$/i.test(word)) ||
+    (/^\p{Lu}+$/u.test(word) && word.length >= 2 && word.length <= 4 && !/[AEIOUÁÉÍÓÚÜ]/.test(word)));
+  return criptica ? "" : clean;
+}
+
+// Siguiente paso de estudio de un programa (contrato U4 con Inicio, paquete C).
+// Pura y sin DOM: `estudios` son filas de guidedStudy (todas o del programa) y
+// `temas` el catálogo pdfTopics con `guided`. Prioridad: una tanda interrumpida
+// (control, repaso de fallos o test final) manda sobre la lectura anterior; sin
+// historial devuelve { tipo: "elegir" }. Sin datos de ruta no se conoce el orden
+// de apartados: si el apartado en curso ya está terminado, `apartadoId` es null
+// y la vista del tema lo resuelve con su ruta (ver contrato-u4.md).
+export function siguientePaso(programa, estudios = [], temas = []) {
+  const elegir = detalle => ({ programa, temaId: null, temaLabel: null, apartadoId: null,
+    tipo: "elegir", etiqueta: "Elegir tema", detalle: detalle ?? "" });
+  const catalogo = (temas ?? []).filter(t => t && t.program === programa && t.guided);
+  const porId = new Map(catalogo.map(t => [t.id, t]));
+  const conProgreso = row => row && (row.section || row.read?.length || row.history?.length ||
+    Object.keys(row.active ?? {}).length);
+  const filas = (estudios ?? []).filter(row => porId.has(row?.id) && conProgreso(row));
+  if (!filas.length) return elegir();
+  const masReciente = [...filas].sort((a, b) => (b.updated ?? 0) - (a.updated ?? 0));
+  const paso = (row, tipo, apartadoId, etiqueta, detalle, extra = {}) => ({
+    programa, temaId: row.id, temaLabel: porId.get(row.id)?.label ?? null, apartadoId, tipo, etiqueta, detalle, ...extra });
+  const avance = attempt => ({ respondidas: attempt?.answers?.length ?? 0, total: attempt?.items?.length ?? 0 });
+
+  const interrumpida = masReciente.find(row => Object.keys(row.active ?? {}).length);
+  if (interrumpida) {
+    if (interrumpida.active.final) {
+      const a = avance(interrumpida.active.final);
+      return paso(interrumpida, "final", null, "Continuar test final",
+        `Test final a medias · ${a.respondidas} de ${a.total} respondidas`, a);
+    }
+    const claveControl = Object.keys(interrumpida.active).find(k => k !== "final" && k !== "retry");
+    if (claveControl) {
+      const a = avance(interrumpida.active[claveControl]);
+      return paso(interrumpida, "control", claveControl, "Retomar control",
+        `Control a medias · ${a.respondidas} de ${a.total} respondidas`, a);
+    }
+    if (interrumpida.active.retry) {
+      const a = avance(interrumpida.active.retry);
+      return paso(interrumpida, "control", null, "Retomar repaso de fallos",
+        `Repaso de fallos en curso · ${a.respondidas} de ${a.total} respondidas`, { ...a, repaso: true });
+    }
+  }
+
+  const row = masReciente[0];
+  const tema = porId.get(row.id);
+  const hechos = new Set((row.history ?? []).filter(h => h.kind === "checkpoint").map(h => h.section));
+  const finalHecho = (row.history ?? []).some(h => h.kind === "final");
+  // Regla única de siguiente paso (U6-G2, consenso deepseek 3): un control
+  // pendiente o aplazado (apartado leído sin control en el historial) manda
+  // siempre sobre el test final, aunque estén todos los apartados leídos e
+  // incluso si el test final ya se hizo una vez. Es la misma prioridad que
+  // aplica resolverPaso en la vista (su recorrido por apartados devuelve el
+  // control pendiente antes de caer al test final) y el pie de la última
+  // sección. La función pura no conoce el orden de la ruta: se toma el
+  // primer leído sin control en el orden en que se marcaron como leídos
+  // (el recorrido habitual sigue la ruta); la vista lo afina con la ruta
+  // al reanudar (open(id, true)).
+  const leidos = row.read ?? [];
+  const pendienteSid = leidos.find(sid => !hechos.has(sid));
+  // Los apartados sin preguntas vinculadas nunca tendrán control en el
+  // historial: solo hay pendiente si el nº de controles hechos es menor que
+  // el nº de apartados con control del tema (guided.checkpoints del
+  // catálogo). Sin ese dato se conserva el criterio anterior por apartado.
+  const totalControles = tema.guided?.checkpoints;
+  const hayPendiente = pendienteSid !== undefined &&
+    (totalControles === undefined || totalControles === null || hechos.size < totalControles);
+  if (hayPendiente)
+    return paso(row, "control", pendienteSid, "Ir al control", "Falta el control del apartado");
+
+  const totalSecciones = tema.guided?.sections ?? 0;
+  const todoLeido = totalSecciones > 0 && leidos.length >= totalSecciones;
+  if (todoLeido && !finalHecho)
+    return paso(row, "final", null, "Ir al test final", "Falta el test final del tema");
+  if (todoLeido && finalHecho) {
+    const indice = catalogo.findIndex(t => t.id === row.id);
+    const siguiente = catalogo.slice(indice + 1).find(t => t.guided);
+    if (!siguiente) return elegir("Programa completado");
+    return { programa, temaId: siguiente.id, temaLabel: siguiente.label ?? null, apartadoId: null,
+      tipo: "leer", etiqueta: "Continuar lectura", detalle: `${siguiente.label ?? ""} · Sin empezar`.trim() };
+  }
+
+  const sid = row.section;
+  if (sid && !leidos.includes(sid)) {
+    const posicion = row.positions?.[sid] ?? 0;
+    return paso(row, "leer", sid, "Continuar lectura",
+      posicion > 0 ? "Lectura a medias" : "Apartado en curso", posicion > 0 ? { posicion } : {});
+  }
+  return paso(row, "leer", null, "Continuar lectura", `${tema.label ?? ""} · En curso`.trim());
+}
+
 export function validGuidedStudy(row) {
   const id = value => typeof value === "string" && /^[\w:.-]+$/.test(value);
   const time = value => Number.isFinite(value) && value >= 0;

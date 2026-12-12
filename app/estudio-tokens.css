@@ -27,6 +27,13 @@
     --of-blue: #abceff; --of-ice: #1d334a; --of-amber: #ffce93; --of-sand: #422f1e;
     --of-red: #ffafb4; --of-pink: #45232b; --of-purple: #d4beff; --of-mauve: #322944;
     --of-focus: #8fcbff; --of-shadow: 0 3px 12px #0002;
+    /* Heredados de estudio.css: sin esto, textos antiguos quedan claros sobre
+       claro en oscuro (p. ej. --muted #54635e sobre sheet: 2,40 a 1). Se
+       aliasan solo los neutros; --brand se conserva porque .primary lo usa
+       como fondo con texto blanco (8,31 a 1) y su uso como texto se corrige
+       en las reglas acotadas de abajo. */
+    --ink: var(--of-ink); --muted: var(--of-sub); --line: var(--of-edge);
+    --ground: var(--of-bg); --paper: var(--of-sheet); --soft: var(--of-soft);
   }
 }
 :root[data-theme="dark"] {
@@ -36,6 +43,16 @@
   --of-blue: #abceff; --of-ice: #1d334a; --of-amber: #ffce93; --of-sand: #422f1e;
   --of-red: #ffafb4; --of-pink: #45232b; --of-purple: #d4beff; --of-mauve: #322944;
   --of-focus: #8fcbff; --of-shadow: 0 3px 12px #0002;
+  --ink: var(--of-ink); --muted: var(--of-sub); --line: var(--of-edge);
+  --ground: var(--of-bg); --paper: var(--of-sheet); --soft: var(--of-soft);
+}
+/* Heredados en oscuro (U4): el verde antiguo como texto no llega a 4,5 a 1
+   (1,83 a 1 sobre sheet); estos usos comunes pasan al verde del tema. */
+:root[data-theme="dark"] :is(.quiet, .insight .outcome, .question-extra summary, .agenda-heading span) { color: var(--of-brand); }
+:root[data-theme="dark"] .button:hover { background: var(--of-soft); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) :is(.quiet, .insight .outcome, .question-extra summary, .agenda-heading span) { color: var(--of-brand); }
+  :root:not([data-theme="light"]) .button:hover { background: var(--of-soft); }
 }
 :root[data-theme="light"] { color-scheme: light; }
 .of { font: 1rem/1.48 var(--of-ui); color: var(--of-ink); background: var(--of-bg); margin: 0; min-height: 100vh; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
@@ -45,6 +62,12 @@
 .of :is(button, input, select) { font: inherit; color: inherit; }
 .of :is(a, button, input, summary, select) { min-height: 44px; }
 .of :focus-visible { outline: 3px solid var(--of-focus); outline-offset: 3px; }
+/* U5-F1: el foco programático (main tras navegar; títulos tabindex="-1" tras
+   responder) no pinta rectángulo. El foco visible de teclado en los controles
+   se conserva vía :focus-visible; solo se apaga el foco no visible y el de main
+   (tabindex="-1", nunca alcanzable con tabulador). */
+.of :focus:not(:focus-visible) { outline: none; }
+.of main:focus { outline: none; }
 .of :is(h1, h2, h3) { line-height: 1.2; text-wrap: balance; }
 .of h1 { font-size: clamp(1.8rem, 4.4vw, 2.25rem); letter-spacing: -.04em; }
 .of h2 { font-size: 1.38rem; letter-spacing: -.025em; }
@@ -66,6 +89,9 @@
 .of .soft { background: var(--of-soft); color: var(--of-brand); }
 .of .link { color: var(--of-brand); background: none; padding: 6px 0; }
 .of .lime { background: var(--of-lime); color: var(--of-onlime); }
+/* Salida local de sesión (U4): clase común para el botón «Salir»/«Atrás» que
+   pintan B y C dentro de sus vistas; el marco global no está disponible ahí. */
+.of .session-exit { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 10px 18px; font: 650 1rem/1.3 var(--of-ui); border: 0; border-radius: var(--of-r); background: var(--of-soft); color: var(--of-brand); }
 .of .label { display: inline-flex; font: 650 .83rem/1.3 var(--of-ui); border-radius: 30px; padding: 6px 11px; gap: 6px; background: var(--of-soft); color: var(--of-brand); }
 .of .symbol { justify-content: center; width: 44px; height: 44px; border-radius: 14px; flex: none; background: var(--of-soft); color: var(--of-brand); }
 .of .blue { background: var(--of-ice); color: var(--of-blue); }
@@ -127,6 +153,15 @@
   .of .dock > .frame { grid-template-columns: 1fr; padding: 24px 16px; gap: 8px; }
   .of .navitem { flex-direction: row; justify-content: flex-start; padding: 0 18px; gap: 14px; font-size: 1rem; min-height: 52px; }
   .of .page { padding-bottom: 48px; }
+}
+@media (max-width: 900px) {
+  /* En tablet vertical la ilustración cede espacio al título: con el título
+     largo del tema reciente el botón debe verse entero antes de 480 px. */
+  .of .feature { padding: 18px 22px; }
+  .of .feature h2 { font-size: 1.55rem; }
+  .of .feature .gap { margin-top: var(--of-s4); }
+  .of .feature-copy { width: 68%; }
+  .of .art { width: 34%; opacity: .55; }
 }
 @media (max-width: 620px) {
   .of .feature-copy { width: 100%; }

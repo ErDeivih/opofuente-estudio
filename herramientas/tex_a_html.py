@@ -802,8 +802,11 @@ def parse_blocks(text, esquema_title=None, nested=False):
             raw_folded = fold(title_text).strip()
             if not nested and (
                     folded.startswith("matiz de examen") or folded.startswith("como preguntan")):
-                h3 = title_text.rstrip(".").strip()
-                inner = [f"<p>{rest_inline}</p>"] if html_to_text(rest_inline) else []
+                h3 = title_text.rstrip(".").strip().rstrip(":").strip()
+                # «\textbf{Cómo preguntan}:» deja los dos puntos fuera de
+                # las llaves: no abrir el párrafo con ellos huérfanos.
+                rest_clean = rest_inline.strip().lstrip(":").strip()
+                inner = [f"<p>{rest_clean}</p>"] if html_to_text(rest_clean) else []
                 blocks.append(_box("examen", h3, inner))
                 pending_box[0] = len(blocks) - 1 if not inner else None
                 return
@@ -819,8 +822,9 @@ def parse_blocks(text, esquema_title=None, nested=False):
             if not nested and (folded in ("referencia", "referencias")
                                or folded.startswith("referencia ")
                                or raw_folded.startswith("fuente:")):
-                if html_to_text(rest_inline):
-                    blocks.append(f'<p class="fuente">Fuente: {rest_inline}</p>')
+                rest_clean = rest_inline.strip().lstrip(":").strip()
+                if html_to_text(rest_clean):
+                    blocks.append(f'<p class="fuente">Fuente: {rest_clean}</p>')
                     pending_box[0] = None
                     return
             if m.group(1) == "textbf" and title_text and not html_to_text(rest_inline):
@@ -947,7 +951,9 @@ def parse_blocks(text, esquema_title=None, nested=False):
                     ans = "".join(ans_blocks)
                     if len(ans_blocks) == 1 and ans.startswith("<p>"):
                         ans = ans[3:-4]
-                    inner_blocks = inner_blocks + [f"<p><strong>Respuesta:</strong> {ans}</p>"]
+                    inner_blocks = inner_blocks + [
+                        f'<details class="gt-revelar"><summary>Mostrar respuesta</summary>'
+                        f'<div class="gt-respuesta"><p><strong>Respuesta:</strong> {ans}</p></div></details>']
             if inner_blocks:
                 blocks.append(_box("examen", "Intenta responder", inner_blocks))
             pending_box[0] = None
@@ -1132,24 +1138,82 @@ def _is_intro(seg):
     return seg["key"] in _INTRO_KEYS
 
 
-_DEHYPHEN_RE = re.compile(r"([^\W\d_])[-‐]\s+(?=[a-záéíóúñü])")
+_DEPART_RE = re.compile(r"([^\W\d_]{2,})[-‐]\s+([a-záéíóúñü][^\W\d_]*)")
+_WORD_TOKEN_RE = re.compile(r"[^\W\d_]+(?:[-‐][^\W\d_]+)*")
+
+
+def vocabulario_despartir(textos):
+    """Palabras genuinas de unos textos, sin contar fragmentos de partición.
+
+    Cada aparición «sílaba- sílaba» se enmascara antes de tokenizar, así
+    que un fragmento solo entra como palabra si aparece asentado en otro
+    lugar; los compuestos asentados («instancia-fila») entran enteros y
+    por partes.
+    """
+    vocabulario = set()
+    for texto in textos or []:
+        limpio = _DEPART_RE.sub(" ", texto or "")
+        for token in _WORD_TOKEN_RE.findall(limpio):
+            folded = token.casefold().replace("‐", "-")
+            vocabulario.add(folded)
+            vocabulario.update(folded.split("-"))
+    return vocabulario
+
+
+def despartir(texto, vocabulario=None):
+    """Une particiones de fin de línea del PDF («ejer- cicio») con seguridad.
+
+    Solo se actúa con minúscula ante el guion y minúscula tras los
+    espacios, y nunca ante una conjunción de una letra («anti- y pro-…»)
+    ni tras una sigla («UE- serán»). Con vocabulario del propio texto se
+    une cuando la unión aparece asentada, se conserva el guion (sin
+    espacio) cuando el compuesto aparece asentado o cuando ambos
+    fragmentos son palabras asentadas largas, y el resto sigue el
+    patrón claro minúscula-guion-espacio-minúscula.
+    """
+    if not texto:
+        return texto or ""
+
+    def repl(match):
+        left, right = match.group(1), match.group(2)
+        if not left[-1].islower() or len(right) < 2:
+            return match.group(0)
+        joined = left + right
+        if vocabulario is not None:
+            if joined.casefold() in vocabulario:
+                return joined
+            if f"{left}-{right}".casefold() in vocabulario:
+                return f"{left}-{right}"
+            previo = match.string[max(0, match.start() - 24):match.start() + len(left)]
+            if re.search(r"[^\W\d_]+[-‐]\s+[yoeua]\s+[^\W\d_]+$", previo, re.I):
+                return f"{left}-{right}"
+            if (left.casefold() in vocabulario and right.casefold() in vocabulario
+                    and len(left) > 3 and len(right) > 3):
+                return f"{left}-{right}"
+        return joined
+
+    return _DEPART_RE.sub(repl, texto)
 
 
 def html_desde_texto(section):
+    textos = [str(paragraph) for paragraph in section.get("text") or []]
+    vocabulario = vocabulario_despartir(textos)
     values = []
-    for paragraph in section.get("text") or []:
-        value = " ".join(str(paragraph).split())
+    for paragraph in textos:
         # Partición a final de línea del PDF ya unido («ejer- cicio»):
         # el guion no forma parte de la palabra y se retira.
-        value = _DEHYPHEN_RE.sub(r"\1", value)
+        value = despartir(" ".join(paragraph.split()), vocabulario)
         if value:
             values.append(value)
     # La partición también puede caer entre dos párrafos del PDF
-    # («…ejer-» + «cicio…»): se unen en un solo párrafo.
+    # («…ejer-» + «cicio…»): se unen en un solo párrafo, salvo que lo
+    # que sigue sea una palabra de una letra («…anti-» + «y pro-…»).
     merged = []
     for value in values:
-        if (merged and re.search(r"[^\W\d_][-‐]$", merged[-1])
-                and re.match(r"[a-záéíóúñü]", value)):
+        left = re.search(r"([^\W\d_]{2,})[-‐]$", merged[-1]) if merged else None
+        first = re.match(r"([^\W\d_]+)", value)
+        if (left and first and len(first.group(1)) >= 2
+                and first.group(1)[0] in "abcdefghijklmnopqrstuvwxyzáéíóúñü"):
             merged[-1] = merged[-1][:-1] + value
         else:
             merged.append(value)

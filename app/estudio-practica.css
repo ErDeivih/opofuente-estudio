@@ -1,9 +1,13 @@
-/* Opofuente · U3a: Tests (configuración), pregunta en práctica y su corrección,
-   Repaso (FSRS) y resultados de test, con el sistema de diseño de
+/* Opofuente · U3a/U4-D: Tests (configuración), pregunta en práctica y su
+   corrección, Repaso (FSRS) y resultados de test, con el sistema de diseño de
    estudio-tokens.css (claro y oscuro). Se carga tras estudio.css/tokens/shell.
    Todo acotado a las clases-envoltorio .pr-setup/.pr-review/.pr-result/
    .pr-session que emite estudio.mjs solo en estas vistas: el simulacro y los
-   supuestos (U3b) conservan su presentación. Sin tocar lógica ni claves. */
+   supuestos (U3b) conservan su presentación. U4-D (P0/P1): fondo neutro en
+   la corrección (señal solo en elección y clave), pie de sesión sin la barra
+   global cuando body[data-sesion] existe (contrato U4; la oculta el paquete
+   A), aviso sobre el pie sin tapar acciones, formulario en dos filas (tablet)
+   y texto sin grises heredados sin variante oscura. Sin tocar lógica ni claves. */
 
 /* Paneles de las tres vistas de arranque/resultado */
 .of .pr-setup, .of .pr-review, .of .pr-result {
@@ -11,7 +15,10 @@
   border-color: var(--of-edge); border-radius: var(--of-card); box-shadow: var(--of-shadow);
 }
 .of .pr-setup { max-width: 800px; padding: clamp(18px, 3vw, 28px); }
-.of .pr-review, .of .pr-result { max-width: 800px; }
+/* U5-F1: .panel de tokens va sin padding (pensado para .pad); Repaso y
+   resultados no llevan .pad, así que sin esto el texto y los botones quedan
+   pegados al borde y el botón sobresale por abajo a 800 px. */
+.of .pr-review, .of .pr-result { max-width: 800px; padding: clamp(18px, 3vw, 28px); }
 .of .pr-setup .muted, .of .pr-review .muted, .of .pr-result .muted { color: var(--of-sub); background: transparent; }
 .of .question-workspace:has(.pr-session) .session-hints { background: transparent; }
 
@@ -33,7 +40,7 @@
 .of .pr-session .button.quiet, .of .pr-session .quiet {
   background: transparent; color: var(--of-brand); padding-inline: 12px;
 }
-.of .pr-setup .button.secondary, .of .pr-session .button.secondary {
+.of .pr-setup .button.secondary, .of .pr-review .button.secondary, .of .pr-session .button.secondary {
   background: var(--of-sheet); border-color: var(--of-edge); color: var(--of-ink);
 }
 .of .pr-setup .button:disabled, .of .pr-review .button:disabled,
@@ -44,6 +51,7 @@
 .of .pr-setup .field select, .of .pr-setup .field input {
   background: var(--of-sheet); color: var(--of-ink); border: 1px solid var(--of-sub);
   border-radius: var(--of-r); min-height: 54px; padding: 10px 12px; font-weight: 450;
+  width: 100%; min-width: 0;
 }
 .of .pr-setup .field select:disabled, .of .pr-setup .field input:disabled { opacity: .55; }
 .of .pr-setup .actions { margin-top: var(--of-s5); gap: var(--of-s3); }
@@ -53,9 +61,26 @@
   background: var(--of-sheet); cursor: pointer; font-weight: 600;
 }
 .of .pr-setup .actions label:has(input:checked) { background: var(--of-soft); border-color: var(--of-brand); color: var(--of-brand); }
-.of .pr-setup .actions input[type="checkbox"] { accent-color: var(--of-brand); width: 20px; height: 20px; min-height: 0; }
+.of .pr-setup .actions input[type="checkbox"] { accent-color: var(--of-brand); width: 44px; height: 44px; min-width: 44px; min-height: 44px; flex: none; margin: 0; }
 .of .pr-setup #available-count { color: var(--of-brand); font-weight: 700; font-size: 1.02rem; }
 .of .pr-setup .bank-coverage { margin-top: var(--of-s3); font-size: .94rem; }
+/* U4-D P1: formulario cerrado en como máximo dos filas de campos en tablet
+   (8 campos sin plegar; si C pliega los secundarios en un <details>, quedan
+   visibles programa/tema/cantidad y el botón). Al desplegar, todas las
+   etiquetas se leen: resumen ≥48 px y rejilla completa. */
+@media (min-width: 700px) {
+  .of .pr-setup#study-form .form-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--of-s3); }
+  /* U5-F1: «Todos los programas» se truncaba en su columna de 1/4. El campo
+     Programa ocupa 2 columnas en la primera rejilla (sin tocar la de
+     «Personalizar test»); Tema y Cantidad conservan la suya. */
+  .of .pr-setup#study-form > .form-grid > .field:first-child { grid-column: span 2; }
+}
+.of .pr-setup details { margin-top: var(--of-s4); border-top: 1px solid var(--of-edge); padding-top: var(--of-s2); }
+.of .pr-setup details > summary {
+  display: flex; align-items: center; min-height: 48px; color: var(--of-brand);
+  font-weight: 650; cursor: pointer;
+}
+.of .pr-setup details[open] > summary { margin-bottom: var(--of-s3); }
 
 /* Métricas compartidas de Repaso y resultados */
 .of .pr-review .metrics, .of .pr-result .metrics {
@@ -66,12 +91,31 @@
 
 /* Repaso (reviewSetup) */
 .of .pr-review .actions { margin-top: var(--of-s6); gap: var(--of-s3); }
+/* U5-F1: en oscuro debe leerse una sola acción principal. El par primario/
+   secundario con tokens ya se distingue en ambos temas (primario: fondo
+   --of-brand; secundario: hoja con borde). Mientras F3 no añada las clases
+   en estudio.mjs (ver u5-f1-pedidos.md), el botón plano de Repaso se pinta
+   como secundario y, si no hay ningún .primary, el primero hace de principal. */
+.of .pr-review .button:not(.primary):not(.quiet) {
+  background: var(--of-sheet); border-color: var(--of-edge); color: var(--of-ink);
+}
+.of .pr-review .button:not(.primary):not(.quiet):hover { background: var(--of-soft); }
+.of .pr-review .actions:not(:has(> .button.primary)) > .button:first-of-type {
+  background: var(--of-brand); color: var(--of-onbrand); border-color: transparent;
+}
 
-/* Resultado del test (showResult en modo study/review) */
-.of .pr-result .result-rate { font-size: 1.08rem; }
+/* Resultado del test (showResult en modo study/review). U4-D P1: estudio.css
+   tiñe «.panel > p» con el gris antiguo (--muted, sin variante oscura): el
+   denominador del porcentaje quedaba a 2,4:1 en oscuro. Tokens en ambos temas. */
+.of .pr-result .result-rate { font-size: 1.08rem; color: var(--of-ink); }
+.of .pr-result > p { color: var(--of-ink); }
+.of main:has(.pr-setup) .heading p, .of main:has(.pr-review) .heading p,
+.of main:has(.pr-result) .heading p { color: var(--of-sub); }
 .of .pr-result .result-rate strong { color: var(--of-brand); font-size: 1.5rem; letter-spacing: -.02em; }
 .of .pr-result .result-next { background: var(--of-soft); border-radius: var(--of-card); padding: var(--of-s6); }
 .of .pr-result .result-next h2 { color: var(--of-ink); }
+/* Botones secundarios distinguibles sobre el fondo suave de la caja */
+.of .pr-result .result-next .button:not(.primary) { background: var(--of-sheet); border-color: var(--of-edge); color: var(--of-ink); }
 .of .pr-result .actions { margin-top: var(--of-s6); gap: var(--of-s3); }
 
 /* Sesión de práctica (renderSession study/review y corrección en resultados):
@@ -83,8 +127,10 @@
   border: 1px solid var(--of-edge); border-radius: var(--of-card); box-shadow: var(--of-shadow);
   padding: clamp(18px, 3vw, 28px);
 }
-.of .pr-session .question-panel:has(> .corrected-option.incorrect) { background: var(--of-pink); border-color: var(--of-red); }
-.of .pr-session .question-panel:has(> .corrected-option.accepted) { background: var(--of-soft); border-color: var(--of-brand); }
+/* U4-D P0: fondo neutro siempre al corregir; la señal va solo en la opción
+   elegida, el borde y la letra de la clave y el rótulo del texto
+   («Respuesta correcta» / «Marcaste X», que emite C en el HTML). */
+.of .pr-session .question-panel:has(> .corrected-option) { background: var(--of-sheet); border-color: var(--of-edge); }
 .of .pr-session .insight { border-top: 4px solid var(--of-brand); }
 .of .pr-session .insight section + section { border-top-color: var(--of-edge); }
 
@@ -160,6 +206,8 @@
 .of .pr-session .option.wrong { border-color: var(--of-red); background: var(--of-pink); }
 .of .pr-session .option.wrong .letter { background: var(--of-red); color: var(--of-pink); }
 .of .pr-session .option.selected { border-color: var(--of-brand); }
+.of .pr-session .option.selected.correct { border-color: var(--of-brand); }
+.of .pr-session .option.selected.wrong { border-color: var(--of-red); }
 .of .pr-session .option:disabled { cursor: default; opacity: 1; }
 .of .pr-session .option-status { display: block; margin-top: 4px; font: 650 .8rem/1.3 var(--of-ui); color: var(--of-sub); }
 .of .pr-session .option.correct .option-status { color: var(--of-brand); }
@@ -174,8 +222,8 @@
   border: 1px solid var(--of-edge); border-inline-start: 4px solid var(--of-sub);
   background: var(--of-sheet); color: var(--of-ink);
 }
-.of .pr-session .corrected-option.accepted { border-inline-start-color: var(--of-brand); background: var(--of-soft); }
-.of .pr-session .corrected-option.incorrect { border-inline-start-color: var(--of-red); background: var(--of-pink); }
+.of .pr-session .corrected-option.accepted { border-inline-start-color: var(--of-brand); }
+.of .pr-session .corrected-option.incorrect { border-inline-start-color: var(--of-red); }
 .of .pr-session .corrected-option small {
   font: 700 .78rem/1.5 var(--of-ui); text-transform: uppercase; letter-spacing: .11em; color: var(--of-sub);
 }
@@ -186,6 +234,9 @@
 .of .pr-session .corrected-option.incorrect .answer-letter { color: var(--of-red); }
 .of .pr-session .corrected-option .chosen-answer { color: var(--of-sub); margin-top: 8px; }
 .of .pr-session .insight h2 { color: var(--of-ink); font-size: 1.3rem; letter-spacing: -.02em; }
+/* U5-F1: este título (tabindex="-1") solo recibe foco programático al
+   responder; no debe pintar el rectángulo azul. El foco visible de teclado
+   de los controles se conserva en tokens (:focus-visible). */
 .of .pr-session .insight h2:focus { outline: none; }
 .of .pr-session .answer-reading { color: var(--of-ink); line-height: 1.6; }
 .of .pr-session .answer-reading code { background: var(--of-bg); color: var(--of-ink); }
@@ -226,6 +277,11 @@
   background: var(--of-bg); border: 1px solid var(--of-edge); border-radius: 6px; padding: 1px 6px;
   font: 650 .8rem var(--of-ui); color: var(--of-sub);
 }
+/* U6-G2 (consenso ember 6): sin teclado a la vista no se enseñan teclas;
+   la tablet (800 px) tampoco las ve, no solo las pantallas ≤620 px. */
+@media (hover: none) {
+  .of .question-workspace:has(.pr-session) .session-actions .session-hints { display: none; }
+}
 .of .question-workspace:has(.pr-session) .session-actions .button,
 .of .question-workspace:has(.pr-session) .session-actions .quiet {
   min-height: 48px; padding: 10px 18px; border-radius: var(--of-r);
@@ -239,6 +295,30 @@
 }
 @media (min-width: 1060px) {
   .of .question-workspace:has(.pr-session) .session-actions { bottom: 0; }
+}
+/* U4-D P0: pie sin barra global. Con la señal de sesión (body[data-sesion],
+   contrato U4) el paquete A oculta barra inferior, cabecera y su hueco: el
+   pie se pega a la base (con área segura) y el contenido conserva hueco
+   suficiente para leer la última explicación hasta el final. Sin la señal
+   se mantiene el desplazamiento sobre la barra inferior visible. */
+.of[data-sesion] .question-workspace:has(.pr-session) .session-actions { bottom: env(safe-area-inset-bottom); }
+.of[data-sesion] main:has(.pr-session) { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
+
+/* U4-D P0: el aviso («Duda guardada.», #notification) flota por encima del
+   pie de sesión, nunca sobre las acciones («Siguiente» va a la derecha). */
+.of:has(.pr-session) #notification {
+  bottom: calc(var(--of-nav) + 92px + env(safe-area-inset-bottom)); z-index: 6;
+  background: var(--of-brand); color: var(--of-onbrand); border-radius: var(--of-r); box-shadow: var(--of-shadow);
+}
+@media (max-width: 900px) {
+  .of:has(.pr-session) #notification { bottom: calc(var(--of-nav) + 140px + env(safe-area-inset-bottom)); }
+}
+@media (min-width: 1060px) {
+  .of:has(.pr-session) #notification { bottom: calc(92px + env(safe-area-inset-bottom)); }
+}
+.of[data-sesion]:has(.pr-session) #notification { bottom: calc(92px + env(safe-area-inset-bottom)); }
+@media (max-width: 900px) {
+  .of[data-sesion]:has(.pr-session) #notification { bottom: calc(140px + env(safe-area-inset-bottom)); }
 }
 
 /* Estrecho: una columna, objetivos grandes */

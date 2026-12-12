@@ -4,7 +4,7 @@ from collections import defaultdict
 import json
 import re
 
-from recorrido_estudio import build_routes
+from recorrido_estudio import build_routes, pdf_section_headings
 
 
 FIGURE = re.compile(r"\]\(figuras/([A-Za-z0-9._-]+)\)")
@@ -24,6 +24,19 @@ def build_downloads(root, chunk, directory, questions, cases, open_cases, theory
                 topics[topic["studyTopic"]].append(q)
 
     routes = build_routes(root, lambda path: json.loads(path.read_text(encoding="utf-8")), directory, topics, cases, theory)
+    # Apartado exacto (pdfSection): solo anclas de alta confianza con heading único
+    # en el catálogo del tema; el resto cae al inicio del tema.
+    for item in directory["pdfTopics"]:
+        route = routes.get(item["id"])
+        if not route:
+            continue
+        headings = pdf_section_headings(route, item)
+        primarias = route.pop("primarySections", {}) or {}
+        for q in topics[item["studyTopic"]]:
+            if not q.get("pdfSection") and q["id"] in primarias:
+                destino = headings.get(primarias[q["id"]])
+                if destino:
+                    q["pdfSection"] = destino
     downloads = []
     figures = set(directory["figureFiles"])
 

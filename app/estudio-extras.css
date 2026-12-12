@@ -124,7 +124,7 @@
 .of .of-extras .archive-filters label:has(input[type="checkbox"]) {
   display: flex; align-items: center; gap: 8px; min-height: 52px; font-weight: 650; cursor: pointer;
 }
-.of .of-extras .archive-filters input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--of-brand); flex: none; }
+.of .of-extras .archive-filters input[type="checkbox"] { width: 44px; height: 44px; min-width: 44px; min-height: 44px; accent-color: var(--of-brand); flex: none; margin: 0; }
 .of .of-extras #archive-count { margin-top: var(--of-s3); }
 .of .of-extras .archive-item {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--of-s2) var(--of-s4);
@@ -138,21 +138,131 @@
 .of .of-extras #archive-more { margin-top: var(--of-s4); }
 
 /* Simulacro en curso y su resultado (fuera de la envoltura: renderSession
-   y showResult son compartidos con Tests; aquí solo piezas del examen). */
+   y showResult son compartidos con Tests; aquí solo piezas del examen).
+   La sesión de examen no lleva .pr-session (es de D): sin acotar aquí,
+   sus acciones caen al CSS antiguo sin tema —«Siguiente» quedaba a
+   1,71:1 en claro—. Se acota por el reloj presente y por la señal de
+   sesión del contrato U4 (body[data-sesion="examen"], que pone C). */
 .of #clock.elapsed {
   display: inline-flex; align-items: center; min-height: 40px; padding: 4px 14px;
   border: 1px solid var(--of-edge); border-radius: 999px;
   background: var(--of-sand); color: var(--of-amber);
   font: 750 1.05rem/1.2 var(--of-ui); font-variant-numeric: tabular-nums; white-space: nowrap;
 }
-.of .number-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: var(--of-s3); }
+.of #clock.elapsed.urgent { background: var(--of-pink); color: var(--of-red); border-color: var(--of-red); }
+body[data-sesion="examen"] .session-actions,
+.of .question-workspace:has(#clock) .session-actions {
+  background: var(--of-sheet); border-top-color: var(--of-edge); z-index: 3;
+}
+body[data-sesion="examen"] .session-actions .button,
+.of .question-workspace:has(#clock) .session-actions .button {
+  min-height: 48px; padding: 10px 18px; border: 1px solid transparent; border-radius: var(--of-r);
+  background: var(--of-soft); color: var(--of-brand); font: 650 1rem/1.3 var(--of-ui);
+}
+body[data-sesion="examen"] .session-actions .button.primary,
+.of .question-workspace:has(#clock) .session-actions .button.primary {
+  background: var(--of-brand); color: var(--of-onbrand);
+}
+body[data-sesion="examen"] .session-actions .button.quiet,
+body[data-sesion="examen"] .session-actions .quiet,
+.of .question-workspace:has(#clock) .session-actions .button.quiet,
+.of .question-workspace:has(#clock) .session-actions .quiet { background: transparent; }
+body[data-sesion="examen"] .session-hints,
+.of .question-workspace:has(#clock) .session-hints { color: var(--of-sub); }
+/* U5-F1: las <kbd> del examen caían al estilo antiguo de estudio.css
+   (--soft/--deep heredados, casi ilegibles en oscuro). Par de tokens como
+   en Tests (estudio-practica.css): legibles en claro y en oscuro. */
+body[data-sesion="examen"] .session-hints kbd,
+.of .question-workspace:has(#clock) .session-hints kbd {
+  background: var(--of-bg); border: 1px solid var(--of-edge); border-radius: 6px; padding: 1px 6px;
+  font: 650 .8rem var(--of-ui); color: var(--of-ink);
+}
+/* U6-G2 (consenso ember 6): en pantallas sin hover (tablet) se ocultan las
+   pistas de teclado del examen, igual que en práctica. */
+@media (hover: none) {
+  body[data-sesion="examen"] .session-hints,
+  .of .question-workspace:has(#clock) .session-hints { display: none; }
+}
+/* Pregunta del examen: fondo neutro con tokens; la elegida se reconoce
+   sin depender del color (anillo doble, letra llena y marca ✓). */
+body[data-sesion="examen"] .question-panel,
+body[data-sesion="examen"] .insight,
+.of .question-workspace:has(#clock) .question-panel,
+.of .question-workspace:has(#clock) .insight {
+  background: var(--of-sheet); color: var(--of-ink); border-color: var(--of-edge);
+}
+body[data-sesion="examen"] .option,
+.of .question-workspace:has(#clock) .option {
+  position: relative; display: flex; align-items: flex-start; gap: 12px; width: 100%; text-align: left;
+  background: var(--of-sheet); color: var(--of-ink); border-color: var(--of-edge);
+}
+body[data-sesion="examen"] .option .letter,
+.of .question-workspace:has(#clock) .option .letter {
+  display: grid; place-items: center; flex: none; width: 36px; height: 36px; margin-top: 1px;
+  border-radius: 50%; background: var(--of-bg); color: var(--of-sub);
+}
+body[data-sesion="examen"] .option.selected,
+.of .question-workspace:has(#clock) .option.selected {
+  border-color: var(--of-brand); box-shadow: inset 0 0 0 2px var(--of-brand); font-weight: 650;
+}
+body[data-sesion="examen"] .option.selected .letter,
+.of .question-workspace:has(#clock) .option.selected .letter { background: var(--of-brand); color: var(--of-onbrand); }
+body[data-sesion="examen"] .option.selected::after,
+.of .question-workspace:has(#clock) .option.selected::after {
+  content: "✓"; position: absolute; inset-inline-end: 12px; top: 50%; translate: 0 -50%;
+  color: var(--of-brand); font-weight: 750;
+}
+/* La hoja queda en flujo y con scroll propio: ningún número tapa el
+   reloj ni la barra de entrega (fija, por encima con z-index 3). */
+.of .question-workspace:has(#clock) .insight { position: relative; z-index: 1; }
+.of .number-grid {
+  display: flex; flex-wrap: wrap; gap: 8px; margin-top: var(--of-s3);
+  max-height: min(36dvh, 22rem); overflow-y: auto; padding: 6px 4px 8px;
+}
 .of .number-grid button {
-  width: 46px; height: 46px; min-height: 46px; padding: 0;
-  border: 1px solid var(--of-edge); border-radius: 12px;
+  position: relative; width: 46px; height: 46px; min-height: 46px; padding: 0;
+  border: 1px solid var(--of-edge); border-radius: 12px; scroll-margin-block: 5rem;
   background: var(--of-sheet); color: var(--of-ink); font: 650 .95rem var(--of-ui);
 }
-.of .number-grid button[data-answered="true"] { background: var(--of-soft); color: var(--of-brand); border-color: var(--of-brand); font-weight: 750; }
-.of .number-grid button[aria-current="true"] { background: var(--of-brand); color: var(--of-onbrand); border-color: var(--of-brand); }
+/* Respondida: anillo interior + barra inferior (forma, no solo color).
+   Actual: contorno grueso desplazado. Actual y respondida suma ambas. */
+.of .number-grid button[data-answered="true"] {
+  background: var(--of-soft); color: var(--of-brand); border-color: var(--of-brand);
+  box-shadow: inset 0 0 0 2px var(--of-brand); font-weight: 750;
+}
+.of .number-grid button[data-answered="true"]::after {
+  content: ""; position: absolute; left: 9px; right: 9px; bottom: 5px; height: 4px;
+  border-radius: 2px; background: currentColor;
+}
+.of .number-grid button[aria-current="true"] {
+  background: var(--of-brand); color: var(--of-onbrand); border-color: var(--of-brand);
+  outline: 3px solid var(--of-brand); outline-offset: 2px;
+}
+.of .number-grid button:focus-visible { outline: 3px solid var(--of-focus); outline-offset: 2px; }
+/* Hoja plegada (la pliega C en el DOM): cerrada ocupa una sola fila.
+   Se acota por clase prevista y, en genérico, por el <details> que
+   contenga la rejilla, para no depender del nombre que elija C. */
+.of .exam-sheet > summary,
+.of details:has(.number-grid) > summary {
+  display: flex; align-items: center; min-height: 52px; padding: 6px 14px;
+  font-weight: 700; color: var(--of-ink); list-style: none;
+  background: var(--of-soft); border: 1px solid var(--of-edge); border-radius: var(--of-r);
+}
+.of .exam-sheet > summary::-webkit-details-marker,
+.of details:has(.number-grid) > summary::-webkit-details-marker { display: none; }
+/* U5-F1: en una columna la hoja iba tras el panel de la pregunta y no se
+   veía en el primer pantallazo. La fila compacta de la hoja (un toque para
+   abrirla) se ordena antes de la pregunta; en dos columnas sigue a la
+   derecha, visible arriba. Solo examen: en práctica el aside es la
+   explicación y se queda tras la pregunta. */
+@media (max-width: 899px) {
+  body[data-sesion="examen"] .session-grid,
+  .of .question-workspace:has(#clock) .session-grid { grid-template-columns: minmax(0, 1fr); }
+  body[data-sesion="examen"] .session-grid > aside.insight,
+  .of .question-workspace:has(#clock) .session-grid > aside.insight {
+    order: -1; padding-block: var(--of-s2);
+  }
+}
 .of main .session-track { height: 6px; border-radius: 10px; }
 
 /* El `.muted` de tokens (fondo de chip) no debe pintar banda tras los
@@ -169,8 +279,9 @@
 .of main .metrics > div + div { border-left: 1px solid var(--of-edge); }
 .of main .metrics dt {
   font: 700 .78rem/1.5 var(--of-ui); text-transform: uppercase; letter-spacing: .08em; color: var(--of-sub);
+  overflow-wrap: anywhere;
 }
-.of main .metrics dd { margin: 2px 0 0; font-size: clamp(1.3rem, 3vw, 1.7rem); font-weight: 750; letter-spacing: -.03em; }
+.of main .metrics dd { margin: 2px 0 0; font-size: clamp(1.3rem, 3vw, 1.7rem); font-weight: 750; letter-spacing: -.03em; overflow-wrap: anywhere; }
 
 /* Supuestos: filtros, filas y ficha del supuesto */
 .of .of-extras .case-filter {
@@ -309,7 +420,11 @@
 .of .of-extras .concept-evidence li span { color: var(--of-sub); font-size: .92rem; text-align: right; }
 .of .of-extras .priority-empty { margin: var(--of-s3) 0; color: var(--of-sub); }
 
-/* Mi progreso */
+/* Mi progreso: el resumen manda; las utilidades de copia van tras un
+   separador claro (C reagrupa el marcado; el id se conserva). */
+.of .of-extras .panel > .actions:has(> #export) {
+  border-top: 1px solid var(--of-edge); margin-top: var(--of-s5); padding-top: var(--of-s4);
+}
 .of .of-extras .progress-exams ul { list-style: none; padding: 0; margin-top: var(--of-s3); }
 .of .of-extras .progress-exams li { padding: 12px 0; border-top: 1px solid var(--of-edge); overflow-wrap: anywhere; }
 .of .of-extras .progress-exams li:first-child { border-top: 0; padding-top: 2px; }
@@ -343,6 +458,15 @@
 .of .of-extras .download-row h3 { font-size: 1.02rem; line-height: 1.35; }
 .of .of-extras .download-row p { margin-top: 3px; font-size: .92rem; }
 .of .of-extras .download-row .ready-pack { color: var(--of-brand); font-weight: 700; }
+.of .of-extras .download-row.is-saved .ready-pack::before { content: "✓ "; }
+/* Guardado ya lleva texto («Listo sin conexión»); el disponible lo
+   nombra también, en texto y en ambos temas (pide el plan P2). Si C lo
+   pone en el marcado, basta retirar este pseudo-elemento. */
+.of .of-extras .download-row:not(.is-saved) .muted::after { content: " · Disponible para descargar"; }
+/* Un recurso, una acción principal: la primaria crece; las repetidas
+   («Resumen», «PDF», «15 preguntas»…) quedan discretas sin bajar de 44 px. */
+.of .of-extras .download-row .actions .button.primary { flex: 1 1 11rem; }
+.of .of-extras .download-row .actions .button.quiet { flex: 0 1 auto; padding-inline: 12px; font-size: .94rem; }
 .of .of-extras .download-row .actions { margin-top: auto; }
 .of .of-extras .download-manage { margin-top: 2px; }
 .of .of-extras .download-manage > summary {
@@ -481,10 +605,26 @@
 }
 .of .result-panel .result-rate strong { color: var(--of-brand); font-size: 1.3rem; }
 
-/* Escritorio y tablet: dos columnas donde la ficha lo pide; en vertical
-   (800 px) todo a una columna de 800 px como el resto de la app. */
-@media (min-width: 900px) {
+/* Escritorio y tablet: dos columnas solo en PC (≥1060 px, el corte del
+   armazón); en vertical (800 px) todo a una columna. En una columna el
+   inicio va tras el enunciado y antes de la guía: con `display: contents`
+   la fila de acciones —que en el DOM sigue tras la ficha— se ordena
+   visualmente en segundo lugar. Cuando C lo mueva en el marcado, este
+   bloque deja de aplicar sin romper nada. */
+@media (min-width: 1060px) {
   .of .of-extras .case-workspace { grid-template-columns: minmax(0, 3fr) minmax(0, 2.2fr); }
+}
+@media (max-width: 1059px) {
+  .of .of-extras:has(> .case-workspace + .actions) .case-workspace { display: contents; }
+  .of .of-extras:has(> .case-workspace + .actions) .case-workspace > section.panel { order: 1; min-width: 0; }
+  .of .of-extras:has(> .case-workspace + .actions) .case-workspace + .actions { order: 2; }
+  .of .of-extras:has(> .case-workspace + .actions) .case-workspace > aside.panel { order: 3; min-width: 0; }
+}
+@media (max-width: 900px) {
+  .of .of-extras .archive-item { grid-template-columns: minmax(0, 1fr); }
+  .of main .metrics > div { padding: 14px 12px; }
+  .of main .metrics dt { font-size: .72rem; letter-spacing: .05em; }
+  .of main .metrics dd { font-size: 1.3rem; }
 }
 @media (max-width: 720px) {
   .of .of-extras .form-grid { grid-template-columns: minmax(0, 1fr); }

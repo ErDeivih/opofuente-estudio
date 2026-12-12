@@ -3,6 +3,7 @@ import { explanationBlocks, glossaryLookup, mixTopics, searchKey, topicProgress,
 import { enableDownloads, downloadCommand, downloadSize, downloadAssets, megabytes } from "./estudio-descargas.mjs";
 import { pendingQuestions, questionCoverage, questionKey } from "./estudio-recorrido.mjs";
 import { createGuidedView } from "./estudio-tema-vista.mjs";
+import { siguientePaso } from "./estudio-tema.mjs";
 import "./estudio-pdf.mjs";
 
 const main = document.querySelector("main");
@@ -156,9 +157,12 @@ function applyTheme(value) {
 }
 function openMasSheet() {
   const sheet = get("mas-sheet"), toggle = get("mas-toggle");
-  if (!sheet) return;
+  if (!sheet || !sheet.hidden) return;
   sheet.hidden = false;
   toggle?.setAttribute("aria-expanded", "true");
+  document.querySelector(".shell-bar")?.toggleAttribute("inert", true);
+  main.toggleAttribute("inert", true);
+  get("primary-nav")?.toggleAttribute("inert", true);
   get("mas-close")?.focus();
 }
 function closeMasSheet(restoreFocus = false) {
@@ -166,12 +170,47 @@ function closeMasSheet(restoreFocus = false) {
   if (!sheet || sheet.hidden) return;
   sheet.hidden = true;
   toggle?.setAttribute("aria-expanded", "false");
+  document.querySelector(".shell-bar")?.toggleAttribute("inert", false);
+  main.toggleAttribute("inert", false);
+  get("primary-nav")?.toggleAttribute("inert", false);
   if (restoreFocus) toggle?.focus();
+}
+
+/* Señal de sesión U4 (contrato-u4.md): B pone lectura/enfoque; C, practica/examen. */
+function setSesion(valor) {
+  if (valor) document.body.dataset.sesion = valor;
+  else delete document.body.dataset.sesion;
 }
 
 function metrics(entries) {
   return `<dl class="metrics">${entries.map(([label, value]) =>
     `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl>`;
+}
+
+/* Semana de estudio (U2a en Inicio; U4-C la traslada a Mi progreso). */
+function weekPanel(extraDays = []) {
+  const now = new Date();
+  const dayNames = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+  const mondayOffset = (now.getDay() + 6) % 7;
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - mondayOffset);
+  const activeDays = new Set([...cards.values()].map(card => card.updated).concat(extraDays).filter(Boolean)
+    .map(ts => madridDay.format(new Date(ts))));
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const date = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+    return { label: dayNames[i], day: date.getDate(), done: activeDays.has(madridDay.format(date)), today: i === mondayOffset };
+  });
+  let streak = 0;
+  for (let i = mondayOffset; i >= 0 && week[i].done; i--) streak++;
+  if (!streak) for (let i = mondayOffset - 1; i >= 0 && week[i].done; i--) streak++;
+  const todayStr = madridDay.format(now);
+  const todayCount = [...cards.values()].filter(card => card.updated && madridDay.format(new Date(card.updated)) === todayStr).length;
+  const icoCheck = `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>`;
+  return `<section class="panel pad gap" id="semana">
+      <div class="split wrap"><h2>Esta semana</h2><span class="label">${streak ? `${streak} ${streak === 1 ? "día seguido" : "días seguidos"}` : "Sin racha aún"}</span></div>
+      <div class="week gap">${week.map(day => `<div class="day">${day.label}<b class="${day.done ? "done " : ""}${day.today ? "today" : ""}"${day.done ? ' aria-label="Día de estudio"' : ""}>${day.done ? icoCheck : day.day}</b></div>`).join("")}</div>
+      <div class="split gap"><strong>Objetivo diario</strong><span class="sub">${todayCount} de 15 tarjetas activas hoy</span></div>
+      <div class="tight"><progress aria-label="Objetivo diario" value="${Math.min(todayCount, 15)}" max="15"></progress></div>
+    </section>`;
 }
 
 function packPractices() {
@@ -239,47 +278,43 @@ function clearSavedPractice(state) {
 }
 
 async function home() {
+  setSesion(null);
   const due = [...cards.values()].filter(card => progress.isDue(card)).length;
   const resumePack = [...savedDownloads.values()].flatMap(item => [packPractice(item), packPractice(item, true)]).filter(Boolean)
     .sort((a, b) => b.savedAt - a.savedAt)[0];
   const standard = savedPractice();
   const saved = (resumePack?.savedAt ?? 0) > (standard?.savedAt ?? 0) ? resumePack : standard;
-  let recentTopic = null, recentState = null;
+  let paso = { programa: libraryChoice.program, temaId: null, temaLabel: null, apartadoId: null,
+    tipo: "elegir", etiqueta: "Elegir tema", detalle: "" };
+  let estudios = [];
   try {
-    const records = await progress.allGuidedStudies();
-    const topics = directory?.pdfTopics?.filter(t => t.guided) ?? [];
-    recentState = records.filter(row => row.section).sort((a, b) => b.updated - a.updated)
-      .find(row => topics.some(t => t.id === row.id)) ?? null;
-    recentTopic = recentState ? topics.find(t => t.id === recentState.id) ?? null : null;
+    estudios = await progress.allGuidedStudies();
+    paso = siguientePaso(libraryChoice.program, estudios, directory?.pdfTopics ?? []);
   } catch { /* Sin progreso guiado legible: Inicio usa la práctica guardada o el estado vacío. */ }
-  const readCount = recentTopic ? Math.min(recentState?.read?.length ?? 0, recentTopic.guided.sections) : 0;
-  const pct = recentTopic && recentTopic.guided.sections ? Math.round(100 * readCount / recentTopic.guided.sections) : 0;
+  const pasoTema = paso.temaId ? directory.pdfTopics?.find(t => t.id === paso.temaId) ?? null : null;
+  let apartadoTexto = "";
+  if (paso.temaId && paso.apartadoId && pasoTema) {
+    try {
+      const pack = guidedPack(pasoTema);
+      if (pack) {
+        const sections = (await json(pack.file)).guided?.sections ?? [];
+        const idx = sections.findIndex(s => s.id === paso.apartadoId);
+        if (idx >= 0) apartadoTexto = `Apartado ${idx + 1} de ${sections.length} · ${sections[idx].title}`;
+      }
+    } catch { /* El detalle de B basta si el paquete no abre. */ }
+  }
+  const programaIds = new Set((directory.pdfTopics ?? []).filter(t => t.program === libraryChoice.program).map(t => t.id));
+  const guidedTs = estudios.filter(row => programaIds.has(row?.id) && row.updated)
+    .reduce((max, row) => Math.max(max, row.updated), 0);
+  const guidedPrimary = Boolean(paso.temaId) && (!saved || (saved.savedAt ?? 0) <= guidedTs);
   const now = new Date();
-  const dayNames = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
-  const mondayOffset = (now.getDay() + 6) % 7;
-  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - mondayOffset);
-  const activeDays = new Set([...cards.values()].map(card => card.updated).filter(Boolean)
-    .map(ts => madridDay.format(new Date(ts))));
-  if (recentState?.updated) activeDays.add(madridDay.format(new Date(recentState.updated)));
-  const week = Array.from({ length: 7 }, (_, i) => {
-    const date = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
-    return { label: dayNames[i], day: date.getDate(), done: activeDays.has(madridDay.format(date)), today: i === mondayOffset };
-  });
-  let streak = 0;
-  for (let i = mondayOffset; i >= 0 && week[i].done; i--) streak++;
-  if (!streak) for (let i = mondayOffset - 1; i >= 0 && week[i].done; i--) streak++;
-  const todayStr = madridDay.format(now);
-  const todayCount = [...cards.values()].filter(card => card.updated && madridDay.format(new Date(card.updated)) === todayStr).length;
   const fecha = civilDate.format(now).replace(/^\p{L}/u, c => c.toUpperCase());
   const programLabel = libraryChoice.program === "cyl-soporte-2026" ? "Soporte CyL" : "TAI · C1";
   const icoBookmark = `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>`;
   const icoArrow = `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg>`;
   const icoList = `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.1M3 12h.1M3 18h.1"/></svg>`;
-  const icoCheckCard = `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5H5v16h14V5h-4M9 3h6v4H9zM8 14l3 3 5-6"/></svg>`;
   const icoCards = `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8h14v12H7zM3 16V4h14M11 12h6m-6 4h3"/></svg>`;
-  const icoBook = `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6Q8 3 2 5v15q5-2 10 1 5-3 10-1V5q-6-2-10 1v15"/></svg>`;
   const icoChevron = `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>`;
-  const icoCheck = `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>`;
   const art = `<svg class="art" viewBox="0 0 340 310" fill="none" aria-hidden="true">
     <circle cx="209" cy="169" r="127" fill="#23594b"/><circle cx="208" cy="168" r="147" stroke="#60917b" stroke-dasharray="2 6"/>
     <circle cx="118" cy="94" r="40" fill="#daef9e"/><path d="M10 162h118M1 170h94M255 73h71m-55-8h58M38 115h50" stroke="#548575"/>
@@ -290,74 +325,57 @@ async function home() {
     <path d="M77 138h320v7H77zm9 10h300v9H86z" fill="#a8c6a9"/>
     <path d="M86 274h300v7H86zm-10 9h304v7H76zm-10 9h300v7H66zm-10 9h300v9H56z" fill="#a9c5a5"/>
     <path d="M0 310q44-55 94-17 42-5 63 17" fill="#3d7963"/></svg>`;
-  const feature = recentTopic ? `
+  const detallePaso = [apartadoTexto, paso.detalle].filter(Boolean)
+    .filter((value, i, all) => all.indexOf(value) === i).join(" · ");
+  const btnExam = pausedExam
+    ? `<button type="button" class="action soft" id="resume-exam">Continuar simulacro guardado ${icoArrow}</button>` : "";
+  const btnIndex = pasoTema
+    ? `<button type="button" class="action link" id="home-index">${icoList} Índice del tema</button>` : "";
+  const feature = guidedPrimary ? `
     <section class="feature gap">${art}<div class="feature-copy">
       <p class="eyebrow row">${icoBookmark} Continúa donde lo dejaste</p>
-      <h2 class="space">${esc(recentTopic.title)}</h2>
-      <p class="tight sub">${esc(recentTopic.label)} &nbsp; / &nbsp; ${readCount}/${recentTopic.guided.sections} apartados leídos</p>
-      <div class="gap split sub"><span>Lectura del tema</span><strong>${pct} %</strong></div>
-      <div class="tight"><progress aria-label="Lectura del tema" value="${readCount}" max="${recentTopic.guided.sections}"></progress></div>
-      <div class="gap row"><button type="button" class="action lime" id="resume-guided">Continuar lectura ${icoArrow}</button></div>
-    </div></section>` : (saved || pausedExam) ? `
+      <h2 class="space">${esc(pasoTema.title)}</h2>
+      ${detallePaso ? `<p class="tight sub">${esc(detallePaso)}</p>` : ""}
+      <div class="gap row"><button type="button" class="action lime" id="resume-guided">${esc(paso.etiqueta)} ${icoArrow}</button>${btnExam || btnIndex}</div>
+    </div></section>` : saved ? `
     <section class="feature gap">${art}<div class="feature-copy">
       <p class="eyebrow row">${icoBookmark} Continúa donde lo dejaste</p>
-      <h2 class="space">${esc(saved?.title ?? "Simulacro en curso")}</h2>
-      ${saved ? `<p class="tight sub">Pregunta ${saved.index + 1} de la tanda guardada</p>` : ""}
+      <h2 class="space">${esc(saved.title)}</h2>
+      <p class="tight sub">Pregunta ${saved.index + 1} de la tanda guardada</p>
       <div class="gap row">
-        ${saved ? `<button type="button" class="action lime" id="resume-practice">Continuar · pregunta ${saved.index + 1} ${icoArrow}</button>` : ""}
-        ${pausedExam ? `<button type="button" class="action lime" id="resume-exam">Continuar simulacro ${icoArrow}</button>` : ""}
+        <button type="button" class="action lime" id="resume-practice">Continuar · pregunta ${saved.index + 1} ${icoArrow}</button>${btnExam || btnIndex}
       </div>
+    </div></section>` : pausedExam ? `
+    <section class="feature gap">${art}<div class="feature-copy">
+      <p class="eyebrow row">${icoBookmark} Continúa donde lo dejaste</p>
+      <h2 class="space">Simulacro en curso</h2>
+      <div class="gap row"><button type="button" class="action lime" id="resume-exam">Continuar simulacro ${icoArrow}</button></div>
     </div></section>` : `
     <section class="feature gap">${art}<div class="feature-copy">
       <p class="eyebrow row">${icoBookmark} Empieza tu estudio</p>
       <h2 class="space">Elige un tema y lee por apartados</h2>
-      <p class="tight sub">Lectura guiada con un control de 5 preguntas al final de cada apartado.</p>
-      <div class="gap row"><button type="button" class="action lime" data-go="guided">Ver temas ${icoArrow}</button></div>
+      <p class="tight sub">${paso.detalle ? esc(paso.detalle) : libraryChoice.program === "cyl-soporte-2026" ? "Lectura guiada con un control con preguntas del apartado." : "Lectura guiada con un control de 5 preguntas al final de cada apartado."}</p>
+      <div class="gap row"><button type="button" class="action lime" data-go="guided">${esc(paso.etiqueta)} ${icoArrow}</button></div>
     </div></section>`;
   setMain("home", `
   <div class="of-home">
-    <div class="split wrap"><div><p class="eyebrow">${esc(fecha)}</p><h1>Tu estudio de hoy</h1></div><span class="label">${esc(programLabel)}</span></div>
+    <div class="split wrap"><div><p class="eyebrow">${esc(fecha)}</p><h1>Tu estudio de hoy</h1></div><button type="button" class="label" id="home-program" aria-label="Cambiar de programa (actual: ${esc(programLabel)})">${esc(programLabel)}</button></div>
     ${feature}
-    <div class="split gap"><h2>Después de leer</h2><button type="button" class="action link" id="home-index">${icoList} Ver índice</button></div>
-    <div class="panel tight">
-      <button type="button" class="tile" id="home-control">
-        <span class="symbol">${icoCheckCard}</span>
-        <span class="grow"><strong>${recentTopic ? "Control del apartado" : "Estudia un tema"}</strong><small>${recentTopic ? "5 preguntas sobre lo que acabas de leer" : "Lee un apartado y haz su control de 5 preguntas"}</small></span>
-        ${icoChevron}
-      </button>
-      <button type="button" class="tile" id="home-cards">
-        <span class="symbol amber">${icoCards}</span>
-        <span class="grow"><strong>${due ? `${number.format(due)} tarjetas pendientes` : "Tarjetas de repaso"}</strong><small>${due ? "Repaso programado para hoy" : "Sin pendientes para hoy"}</small></span>
-        ${icoChevron}
-      </button>
-      <button type="button" class="tile" id="home-next"${recentTopic ? "" : ' data-go="guided"'}>
-        <span class="symbol blue">${icoBook}</span>
-        <span class="grow"><strong>${recentTopic ? "Esquema del tema" : "Temas del programa"}</strong><small>${recentTopic ? `Tema en curso · ${readCount}/${recentTopic.guided.sections} apartados leídos` : "TAI y Soporte Informático CyL por bloques"}</small></span>
-        ${icoChevron}
-      </button>
-    </div>
-    <div class="home-secondary gap">
-      <button type="button" class="action soft" id="quick">Test rápido</button>
-      <button type="button" class="action soft" data-go="downloads">${android ? "Biblioteca sin conexión" : savedDownloads.size ? "Mis descargas" : "Preparar descargas"}</button>
-    </div>
-    <section class="panel pad gap" id="semana">
-      <div class="split wrap"><h2>Esta semana</h2><span class="label">${streak ? `${streak} ${streak === 1 ? "día seguido" : "días seguidos"}` : "Sin racha aún"}</span></div>
-      <div class="week gap">${week.map(day => `<div class="day">${day.label}<b class="${day.done ? "done " : ""}${day.today ? "today" : ""}"${day.done ? ' aria-label="Día de estudio"' : ""}>${day.done ? icoCheck : day.day}</b></div>`).join("")}</div>
-      <div class="split gap"><strong>Objetivo diario</strong><span class="sub">${todayCount} de 15 preguntas</span></div>
-      <div class="tight"><progress aria-label="Objetivo diario" value="${Math.min(todayCount, 15)}" max="15"></progress></div>
-    </section>
+    ${due ? `<div class="panel tight"><button type="button" class="tile" id="home-review">
+      <span class="symbol amber">${icoCards}</span>
+      <span class="grow"><strong>Repasar pendientes (${number.format(due)})</strong><small>Repaso programado para hoy</small></span>
+      ${icoChevron}
+    </button></div>` : ""}
   </div>`);
-  get("quick").onclick = () => loadSession("study", async () => {
-    const pool = await questions();
-    return { title: "Test rápido", newOnly: true, rows: studySample(pendingQuestions(pool.filter(inStudyBank), pool, cards), 15, "official") };
-  });
-  get("home-cards").onclick = startQuickCards;
-  if (pausedExam) get("resume-exam").onclick = resumeExam;
-  if (recentTopic) get("resume-guided").onclick = () => guided.open(recentTopic.id, true);
-  get("home-control").onclick = () => recentTopic ? guided.open(recentTopic.id, false) : go("guided");
-  if (recentTopic) get("home-next").onclick = () => guided.open(recentTopic.id, true);
-  get("home-index").onclick = () => recentTopic ? guided.open(recentTopic.id, false) : go("guided");
-  if (saved) get("resume-practice").onclick = async () => {
+  if (due) get("home-review").onclick = () => go("review");
+  if (get("home-program")) get("home-program").onclick = () => {
+    libraryChoice.program = libraryChoice.program === "cyl-soporte-2026" ? "tai-2026" : "cyl-soporte-2026";
+    home();
+  };
+  if (pausedExam && get("resume-exam")) get("resume-exam").onclick = resumeExam;
+  if (guidedPrimary && pasoTema) get("resume-guided").onclick = () => guided.open(paso.temaId, true);
+  if (get("home-index")) get("home-index").onclick = () => guided.open(paso.temaId, false);
+  if (saved && get("resume-practice")) get("resume-practice").onclick = async () => {
     if (saved.packId) return startDownloadTest(savedDownloads.get(saved.packId), saved.packShort, saved);
     const stamp = ++launchVersion;
     try {
@@ -545,24 +563,29 @@ function studySetup() {
       <div class="form-grid">
         <label class="field">Programa<select name="scope">${option("", "Todos los programas")}${option("tai", "TAI 2026")}
           ${option("cyl", "Soporte informático · Castilla y León")}${option("technical", "Tecnología de otros exámenes C1")}</select></label>
-        <label class="field">Bloque<select name="block">${blockOptions()}</select></label>
         <label class="field">Tema<select name="topic">${option("", "Todos los temas")}</select></label>
-        <label class="field">Concepto<select name="tag">${option("", "Todos los conceptos")}</select></label>
-        <label class="field">Ritmo del test<select name="count">${[15, 30, 50, 80].map(n =>
+        <label class="field">Cantidad<select name="count">${[15, 30, 50, 80].map(n =>
           option(n, `${n} preguntas`)).join("")}${option("continua", "Todas las pendientes")}</select></label>
-        <label class="field">Preguntas<select name="queue">${option("new", "Solo nuevas")}${option("due", "Repaso pendiente")}${option("all", "Cualquiera")}</select></label>
-        <label class="field">Presentación<select name="presentation">${option("test", "Test con explicación")}${option("cards", "Tarjetas rápidas")}
-          ${option("recall", "Recordar antes de ver las opciones")}</select></label>
-        <label class="field">Orden<select name="order">${option("official", "Oficiales y recientes primero")}${option("recent", "Ponderar exámenes recientes")}
-          ${option("mix", "Alternar temas")}${option("random", "Aleatorio sin prioridad")}</select></label>
       </div>
-      <div class="actions">
-        <label><input name="explained" type="checkbox"> Con explicación</label>
-        <label><input name="theory" type="checkbox"> Con PDF del tema</label>
-      </div>
-      <div class="actions"><button class="button primary">Empezar test</button><small id="available-count" aria-live="polite"></small></div>
-      <p class="muted bank-coverage" id="bank-coverage"></p>
-      <button type="button" class="button quiet" id="study-pack" hidden>Descargar selección</button>
+      <details class="study-more">
+        <summary>Personalizar test</summary>
+        <div class="form-grid">
+          <label class="field">Bloque<select name="block">${blockOptions()}</select></label>
+          <label class="field">Concepto<select name="tag">${option("", "Todos los conceptos")}</select></label>
+          <label class="field">Preguntas<select name="queue">${option("new", "Solo nuevas")}${option("due", "Repaso pendiente")}${option("all", "Cualquiera")}</select></label>
+          <label class="field">Presentación<select name="presentation">${option("test", "Test con corrección inmediata")}${option("cards", "Tarjetas rápidas")}
+            ${option("recall", "Recordar antes de ver las opciones")}</select></label>
+          <label class="field">Orden<select name="order">${option("official", "Oficiales y recientes primero")}${option("recent", "Ponderar exámenes recientes")}
+            ${option("mix", "Alternar temas")}${option("random", "Aleatorio sin prioridad")}</select></label>
+        </div>
+        <div class="actions">
+          <label><input name="explained" type="checkbox"> Solo preguntas con explicación</label>
+          <label><input name="theory" type="checkbox"> Solo preguntas con PDF del tema</label>
+        </div>
+        <p class="muted bank-coverage" id="bank-coverage"></p>
+        <button type="button" class="button quiet" id="study-pack" hidden>Descargar selección</button>
+      </details>
+      <div class="actions"><button class="button primary" id="study-start">Empezar test</button><small id="available-count" aria-live="polite"></small></div>
     </form>`);
   const form = get("study-form");
   const { block, topic, tag, explained, theory, scope, count: size, order, presentation, queue } = form.elements;
@@ -587,7 +610,7 @@ function studySetup() {
     get("available-count").textContent = `${number.format(remaining)} ${queue.value === "new" ? "nuevas" : "disponibles"}`;
     get("bank-coverage").textContent = coverage.total ?
       `${number.format(coverage.pdf)} de ${number.format(coverage.total)} preguntas tienen PDF del tema · ${number.format(coverage.linked)} con apartado enlazado · ${number.format(coverage.suggested)} con salto sugerido` : "";
-    form.querySelector("button").disabled = !remaining;
+    get("study-start").disabled = !remaining;
   }
   function updateFilters() {
     const available = (directory.studyIndex ?? []).filter(([b, t, , x, related]) =>
@@ -619,7 +642,7 @@ function studySetup() {
     const count = scoped.filter(([, , tags]) => !tag.value || tags.includes(tag.value))
       .reduce((sum, row) => sum + row[5], 0);
     get("available-count").textContent = `${number.format(count)} preguntas disponibles`;
-    form.querySelector("button").disabled = !count;
+    get("study-start").disabled = !count;
     const topicPack = topic.value && pdfTopicFor(topic.value);
     const packId = topicPack ? `tema-${topicPack.id}` : block.value && `bloque-${block.value}`;
     const download = get("study-pack");
@@ -676,7 +699,12 @@ function studySetup() {
   };
 }
 
+/* Defecto por programa (indice.json → convocatorias: TAI 120 min −1/3; CyL 97 min −1/4). */
+const formatoSimulacro = () => libraryChoice.program === "cyl-soporte-2026"
+  ? { minutes: 97, denom: 4 } : { minutes: 120, denom: 3 };
+
 function examSetup() {
+  const formato = formatoSimulacro();
   setMain("exam", heading("Simulacro cronometrado", "Puedes cambiar o dejar en blanco las respuestas hasta que entregues.") + `<div class="of-extras">
     <form id="exam-form" class="panel">
       <div class="form-grid">
@@ -686,14 +714,14 @@ function examSetup() {
         </select></label>
         <label class="field" id="exam-block">Bloque<select name="block">${blockOptions()}</select></label>
         <label class="field" id="exam-length">Preguntas<select name="count">${countOptions([15, 30, 50, 80], 80)}</select></label>
-        <label class="field">Duración (minutos)<input name="minutes" type="number" min="1" max="240" value="60" required></label>
-        <label class="field">Penalización por fallo<select name="denom">${option(3, "−1/3 de un acierto") + option(4, "−1/4 de un acierto") + option(2, "−1/2 de un acierto") + option(0, "Sin penalización")}</select></label>
+        <label class="field">Duración (minutos)<input name="minutes" type="number" min="1" max="240" value="${formato.minutes}" required></label>
+        <label class="field">Penalización por fallo<select name="denom">${[[3, "−1/3 de un acierto"], [4, "−1/4 de un acierto"], [2, "−1/2 de un acierto"], [0, "Sin penalización"]].map(([value, label]) => `<option value="${value}"${value === formato.denom ? " selected" : ""}>${label}</option>`).join("")}</select></label>
       </div>
       <div class="actions"><button class="button primary">Iniciar simulacro</button></div>
       <p class="muted" id="exam-note" aria-live="polite">Preguntas con clave oficial del banco.</p>
     </form>
-    <section class="panel exam-archive">
-      <h2>Buscar exámenes</h2>
+    <details class="panel exam-archive">
+      <summary>Buscar exámenes en el archivo</summary>
       <form id="archive-form" class="archive-filters">
         <label class="field">Organismo o examen<input type="search" name="query" enterkeyhint="search"></label>
         <label class="field">Año<select name="year"></select></label>
@@ -701,15 +729,16 @@ function examSetup() {
       </form>
       <p class="muted" id="archive-count" role="status" tabindex="-1"></p>
       <div id="archive-results"></div>
-    </section></div>`);
+    </details></div>`);
   const form = get("exam-form");
   form.elements.origin.onchange = () => {
     const official = Boolean(form.elements.origin.value);
     get("exam-block").hidden = official;
     get("exam-length").hidden = official;
     const chosen = directory.exams.find(paper => paper.id === form.elements.origin.value);
-    form.elements.minutes.value = chosen?.minutes ?? 60;
-    form.elements.denom.value = String(chosen?.denom ?? 3);
+    const formato = formatoSimulacro();
+    form.elements.minutes.value = chosen?.minutes ?? formato.minutes;
+    form.elements.denom.value = String(chosen?.denom ?? formato.denom);
     get("exam-note").innerHTML = chosen ? [
       chosen.keyStatus ? `${chosen.keyOrigin === "editorial" ? "Clave" : "Plantilla"}: ${esc(keyTag(chosen).replace(" · ", ""))}.` : "",
       chosen.annulled?.length ? `Anuladas: ${esc(chosen.annulled.join(", "))}.` : "",
@@ -759,17 +788,19 @@ function startQuickCards() {
 function reviewSetup() {
   const all = [...cards.values()];
   const due = all.filter(c => progress.isDue(c));
-  const wrong = all.filter(c => c.last === false);
+  const wrong = all.filter(progress.needsRetry);
   const errata = all.filter(c => c.errata);
+  const nada = !due.length && !wrong.length && !errata.length;
   setMain("review", heading("Repaso") + `
-    <section class="panel pr-review">
-      ${metrics([["Programadas o en duda", number.format(due.length)], ["Última respuesta fallada", number.format(wrong.length)], ["Erratas marcadas", number.format(errata.length)]])}
-      <div class="actions">
-        ${button("Tarjetas rápidas", "review-cards")}
-        <button type="button" class="button primary" id="due" ${due.length ? "" : "disabled"}>Repasar pendientes</button>
-        <button type="button" class="button" id="mistakes" ${wrong.length ? "" : "disabled"}>Repetir falladas</button>
-        <button type="button" class="button" id="errata" ${errata.length ? "" : "disabled"}>Revisar erratas</button>
-      </div>
+    <section class="panel pad pr-review">
+      ${nada ? `<p>Todo al día: no tienes nada pendiente de repasar.</p>
+      <div class="actions"><button type="button" class="button primary" id="review-home">Volver al estudio</button></div>` :
+      `<div class="actions">
+        ${due.length ? button(`Repasar pendientes (${number.format(due.length)})`, "due", "secondary") : ""}
+        ${wrong.length ? button(`Repetir falladas (${number.format(wrong.length)})`, "mistakes", "primary") : ""}
+        ${errata.length ? button(`Revisar erratas (${number.format(errata.length)})`, "errata", "secondary") : ""}
+        ${button("Tarjetas rápidas", "review-cards", wrong.length ? "secondary" : "primary")}
+      </div>`}
     </section>`);
   const start = (items, title) => loadSession("review", async () => {
     const blocks = items.every(c => directory.blocks.some(b => b.id === c.block)) ? [...new Set(items.map(c => c.block))] : undefined;
@@ -787,10 +818,11 @@ function reviewSetup() {
       .map(c => references.get(c.id)).filter(Boolean).slice(0, 50);
     return { title, rows };
   });
-  get("due").onclick = () => start(due, "Repaso programado");
-  get("review-cards").onclick = startQuickCards;
-  get("mistakes").onclick = () => start(wrong, "Preguntas falladas");
-  get("errata").onclick = () => start(errata, "Revisión de erratas");
+  if (get("due")) get("due").onclick = () => start(due, "Repaso programado");
+  if (get("review-cards")) get("review-cards").onclick = startQuickCards;
+  if (get("mistakes")) get("mistakes").onclick = () => start(wrong, "Preguntas falladas");
+  if (get("errata")) get("errata").onclick = () => start(errata, "Revisión de erratas");
+  if (get("review-home")) get("review-home").onclick = () => go("home");
 }
 
 const displayCase = item => item.number ? `Supuesto ${item.number} · ${item.studyTitle}` : item.studyTitle || item.title;
@@ -942,7 +974,7 @@ async function prepareCase(id, pack = undefined) {
         <section class="panel"><h2>Enunciado</h2><div class="reading">${readingText(found.context)}</div>
         ${amplified ? `<p class="muted case-amplified">${amplified} de las ${found.questions.length} preguntas son ampliaciones originales, no oficiales, que completan el supuesto.</p>` : ""}
         </section>
-        <aside class="panel">${caseGuide(guide)}
+        <aside class="panel">${guide ? `<details class="case-guide-fold"><summary>Ver la guía de resolución</summary>${caseGuide(guide)}</details>` : ""}
           <label class="field case-notes">Tu planteamiento
             <textarea id="case-notes" rows="5" maxlength="12000" placeholder="Datos relevantes, pasos y cálculos…">${esc(draft ?? "")}</textarea>
           </label>
@@ -1088,7 +1120,7 @@ function readingInline(text) {
     code !== undefined ? `<code>${code}</code>` : strong !== undefined ? `<strong>${inlineCode(strong)}</strong>` : `<em>${inlineCode(italic)}</em>`);
 }
 
-const questionPrompt = text => esc(text).replace(/\b(?:incorrect[ao]|fals[ao]|excepto)\b/gi, word => `<mark>${word}</mark>`);
+const questionPrompt = text => esc(text).replace(/\b(?:incorrect[ao](?:s)?(?:\/[ao]s?)?|fals[ao](?:s)?(?:\/[ao]s?)?|excepto)\b/gi, word => `<mark>${word}</mark>`);
 
 function readingText(prose, base = url) {
   const codeBlocks = [];
@@ -1472,6 +1504,7 @@ function bindQuestionPdf(q, auto = false, trigger = get("answer-pdf")) {
     }
   };
   trigger.onclick = () => {
+    document.querySelectorAll(".session-more[open]").forEach(menu => { menu.open = false; });
     if (session?.mode !== "exam" && session && !Number.isInteger(session.answers[session.index])) {
       (session.consulted ??= {})[session.index] = true;
       savePractice(session);
@@ -1711,12 +1744,16 @@ function bindPdfShelf() {
           <small>${esc(t.label)} · ${t.pages} pág.${packs.has(`tema-${t.id}`) ? ` · ${number.format(packs.get(`tema-${t.id}`).count)} preguntas` : ""}</small>
           <h3>${esc(t.title)}</h3>
           <div class="topic-actions">
-            ${t.guided ? `<button class="button primary" type="button" data-guided-topic="${esc(t.id)}">Estudiar tema</button>` : ""}
-            <button class="button ${t.guided ? "quiet" : "primary"}" type="button" data-practice="${esc(t.id)}">Practicar tema</button>
-            ${t.reading ? `<button class="button quiet" type="button" data-pdf="${esc(t.id)}" data-reading="true" title="${t.reading.pages} páginas">Resumen y esquema</button>` : ""}
-            <button class="button quiet" type="button" data-pdf="${esc(t.id)}" title="${t.pages} páginas">Temario completo del test</button>
-            ${android ? "" : `<button class="button quiet" type="button" data-pack-go="tema-${esc(t.id)}">Descargar tema</button>`}
+            ${t.guided ? `<button class="button primary" type="button" data-guided-topic="${esc(t.id)}">Estudiar</button>` : ""}
+            <button class="button ${t.guided ? "" : "primary"}" type="button" data-pdf="${esc(t.id)}" title="${t.pages} páginas">Temario PDF</button>
           </div>
+          <details class="topic-more"><summary>Más</summary>
+            <div class="topic-actions">
+              <button class="button quiet" type="button" data-practice="${esc(t.id)}">Practicar tema</button>
+              ${t.reading ? `<button class="button quiet" type="button" data-pdf="${esc(t.id)}" data-reading="true" title="${t.reading.pages} páginas">Resumen y esquema</button>` : ""}
+              ${android ? "" : `<button class="button quiet" type="button" data-pack-go="tema-${esc(t.id)}">Descargar tema</button>`}
+            </div>
+          </details>
           ${t.directed ? `<details class="topic-details"><summary>PDF de referencia</summary><div class="actions">
             ${t.related.map(id => pdfTopicFor(id)).filter(Boolean).map(source =>
               `<button type="button" class="quiet" data-pdf="${esc(source.id)}">${esc(source.label)} · ${esc(source.title)}</button>`).join("")}
@@ -1783,8 +1820,9 @@ function library() {
 async function progressView() {
   setMain("progress", heading("Mi progreso") + '<p role="status">Cargando historial…</p>');
   try {
-    const [exams, completions, bank] = await Promise.all([
+    const [exams, completions, bank, estudios] = await Promise.all([
       progress.allExams(), progress.allCaseCompletions(), questions().catch(() => null),
+      progress.allGuidedStudies().catch(() => []),
     ]);
     if (activeView !== "progress") return;
     const all = [...cards.values()];
@@ -1796,20 +1834,44 @@ async function progressView() {
     const distinct = eligible && new Set(eligible.map(questionKey)).size;
     const resolved = [...directory.cases, ...directory.openCases].filter(item => completions[item.id] > 0).length;
     const rows = exams.sort((a, b) => b.date - a.date).slice(0, 12);
-    setMain("progress", heading("Mi progreso") + `<div class="of-extras">
-      <section class="panel">
+    const programa = libraryChoice.program;
+    const programaLabel = programa === "cyl-soporte-2026" ? "Soporte CyL" : "TAI · C1";
+    const temas = (directory.pdfTopics ?? []).filter(t => t.program === programa && t.guided);
+    const porId = new Map(temas.map(t => [t.id, t]));
+    const filas = (estudios ?? []).filter(row => porId.has(row?.id));
+    const leidos = filas.reduce((total, row) =>
+      total + Math.min(row.read?.length ?? 0, porId.get(row.id).guided?.sections ?? 0), 0);
+    const controles = filas.reduce((total, row) =>
+      total + new Set((row.history ?? []).filter(h => h.kind === "checkpoint").map(h => h.section)).size, 0);
+    const bloques = new Set(temas.map(t => t.id.split("-")[0]));
+    const fallos = all.filter(c => progress.needsRetry(c) && (!bloques.size || bloques.has(c.block))).length;
+    const hasDetail = attempts > 0 || assisted > 0 || resolved > 0 || rows.length > 0;
+    const detalle = hasDetail ? `
+      <details class="panel">
+        <summary>Detalle</summary>
         ${metrics([["Preguntas practicadas", number.format(all.filter(c => c.attempts).length)],
           ["Respuestas registradas", number.format(attempts)], ["Aciertos", attempts ? `${score.format(hits / attempts * 100)} %` : "—"]])}
         ${metrics([...(eligible ? [[studyOnline() || nativeLibrary.complete ? "Pendientes del banco" : "Pendientes en las descargas",
           `${number.format(pending)} de ${number.format(distinct)}`]] : []),
           ["Consultas de apuntes", number.format(assisted)], ["Supuestos resueltos", `${resolved} de ${directory.cases.length + directory.openCases.length}`]])}
+        ${rows.length ? `<section class="panel progress-exams"><h2>Últimos simulacros</h2>
+          <ul>${rows.map(row => `<li>${esc(row.title)} · ${new Date(row.date).toLocaleDateString("es-ES")} ·
+          ${score.format(row.score)} de ${number.format(row.correct + row.wrong + row.blank)} puntos netos</li>`).join("")}</ul></section>` : ""}
+      </details>` : "";
+    setMain("progress", heading("Mi progreso") + `<div class="of-extras">
+      <section class="panel">
+        <h2>${esc(programaLabel)}</h2>
+        ${metrics([["Apartados leídos", number.format(leidos)],
+          ["Controles completados", number.format(controles)], ["Fallos por revisar", number.format(fallos)]])}
+      </section>
+      ${weekPanel(filas.map(row => row.updated))}${detalle}
+      <section class="panel">
+        <h2>Copia de seguridad</h2>
         <p>Exporta tu progreso para llevarlo a otro navegador o dispositivo.</p>
         <div class="actions">${button("Exportar progreso", "export")} ${button("Importar progreso", "import")}
           <input type="file" accept=".json,application/json" id="import-file" hidden></div>
       </section>
-      ${rows.length ? `<section class="panel progress-exams"><h2>Últimos simulacros</h2>
-        <ul>${rows.map(row => `<li>${esc(row.title)} · ${new Date(row.date).toLocaleDateString("es-ES")} ·
-        ${score.format(row.score)} de ${number.format(row.correct + row.wrong + row.blank)} puntos netos</li>`).join("")}</ul></section>` : ""}</div>`, false);
+      </div>`, false);
     get("export").onclick = async () => {
       try {
         const data = await progress.exportProgress();
@@ -1873,7 +1935,20 @@ function go(view) {
   ++launchVersion;
   session = null;
   result = null;
+  setSesion(null);
   pages[view]();
+}
+
+async function exitSession() {
+  const s = session;
+  if (!s || busy) return;
+  if (s.mode === "review" && Number.isInteger(s.answers[s.index]) && !s.ratings[s.index] &&
+      gradable(s.questions[s.index])) {
+    await rate(s.answers[s.index] === s.questions[s.index].c ? progress.Rating.Good : progress.Rating.Again, false);
+    if (session !== s) return;
+  }
+  savePractice(s);
+  go("home");
 }
 
 async function leaveExam(view) {
@@ -1962,8 +2037,10 @@ function startClock() {
       clock.classList.toggle("urgent", remaining < 60);
     }
     if (remaining === 0 && !busy) finishSession();
+    clearInterval(countdown);
+    countdown = setInterval(tick, remaining <= 60 ? 250 : 1000);
   };
-  countdown = setInterval(tick, 250);
+  countdown = setInterval(tick, 1000);
   tick();
 }
 
@@ -2046,18 +2123,19 @@ function answerBody(q, choice, compact = false, context) {
     ${reason ? `<div class="answer-reading answer-key-idea">${readingText(reason)}</div>` :
       `<p>${q.collectionAuthor ? "Consulta Temario PDF para repasar este concepto." : "Explicación pendiente."}</p>`}
     ${term ? `<p class="answer-term"><strong>${esc(term)}</strong> ${esc(meaning)}</p>` : ""}
-    ${whyNot(q, choice)}
     <div class="answer-links">
-    <details class="question-extra" name="correction-detail"><summary>Opciones</summary><div class="options">${questionOptions(q, choice, true)}</div></details>
-    ${rest || section?.lesson || section?.contrast || section?.example ? `<details class="answer-more answer-theory" name="correction-detail"><summary>Profundizar</summary>
+    <details class="answer-detail-group" name="correction-detail"><summary>Detalle de la corrección</summary>
+      ${whyNot(q, choice)}
+      <h3>Opciones</h3><div class="options">${questionOptions(q, choice, true)}</div>
+    ${rest || section?.lesson || section?.contrast || section?.example ? `<h3>Profundizar</h3>
       ${section?.contrast ? `<p>${readingInline(section.contrast)}</p>` : ""}
       ${section?.example ? `<p><strong>Ejemplo.</strong> ${readingInline(section.example)}</p>` : ""}
       ${rest ? `<div class="answer-reading">${readingText(rest)}</div>` : ""}
       ${section?.flow?.length ? `<ol class="learning-flow">${section.flow.map(([label, detail]) =>
         `<li><strong>${esc(label)}</strong><span>${esc(detail)}</span></li>`).join("")}</ol>` : ""}
-      ${section?.lesson ? `<div class="answer-reading">${readingText(section.lesson)}</div>` : ""}</details>` : ""}
+      ${section?.lesson ? `<div class="answer-reading">${readingText(section.lesson)}</div>` : ""}` : ""}
     ${glossaryDetails(glossary, "answer-more")}
-    <details class="answer-more" name="correction-detail"><summary>Fuentes</summary>
+      <h3>Fuentes</h3>
       <p class="muted">${esc(proof)}</p>
       ${questionSource(q)}
       ${collectionQuestionLinks(q)}
@@ -2093,8 +2171,8 @@ function questionMeta(q, allowMarks) {
   const topic = questionPdfTopic(q);
   return `<div class="question-meta"><span>${esc(topic?.label || blockNames[q.b] || "Supuesto práctico")}</span>
     ${allowMarks ? `<details class="mark-menu"><summary>Marcar${card?.doubt || card?.errata ? " · ✓" : ""}</summary><div class="marking">
-      <button type="button" class="quiet ${card?.doubt ? "marked" : ""}" id="doubt" aria-pressed="${Boolean(card?.doubt)}">Duda</button>
-      <button type="button" class="quiet ${card?.errata ? "marked" : ""}" id="report" aria-pressed="${Boolean(card?.errata)}">Errata</button></div></details>` : ""}</div>`;
+      <button type="button" class="quiet ${card?.doubt ? "marked" : ""}" id="doubt" aria-label="Marcar como duda" aria-pressed="${Boolean(card?.doubt)}">Duda</button>
+      <button type="button" class="quiet ${card?.errata ? "marked" : ""}" id="report" aria-label="Marcar como errata" aria-pressed="${Boolean(card?.errata)}">Errata</button></div></details>` : ""}</div>`;
 }
 
 function questionPosition(title, current, total, trailing = "", wrapTitle = false) {
@@ -2117,7 +2195,10 @@ function bindMarkers(q) {
       cards.set(q.id, card);
       btn.classList.toggle("marked", card[field]);
       btn.setAttribute("aria-pressed", card[field]);
-      btn.closest("details").querySelector("summary").textContent = card.doubt || card.errata ? "Marcar · ✓" : "Marcar";
+      const markMenu = btn.closest(".mark-menu");
+      if (markMenu) markMenu.querySelector("summary").textContent = card.doubt || card.errata ? "Marcar · ✓" : "Marcar";
+      const markLabel = get("mark-label");
+      if (markLabel) markLabel.textContent = card.doubt || card.errata ? "Marcar · ✓" : "Marcar";
       notify(card[field] ? `${label} guardada.` : `${label} retirada.`);
     } catch (error) { notify(error.message); }
     finally { btn.disabled = false; }
@@ -2128,6 +2209,7 @@ function bindMarkers(q) {
 
 function renderSession(focus = true, afterAnswer = false) {
   const s = session;
+  setSesion(s.mode === "exam" ? "examen" : "practica");
   savePractice(s);
   const q = s.questions[s.index];
   const chosen = s.answers[s.index];
@@ -2150,6 +2232,32 @@ function renderSession(focus = true, afterAnswer = false) {
     : questionPosition(title, s.index + 1, s.questions.length,
         exam ? ' · <span id="clock" class="elapsed" role="timer" aria-label="Tiempo restante"></span>' : "",
         s.mode === "cases");
+  const markCard = cards.get(q.id);
+  const aidLabel = s.guide ? "Cómo plantear el supuesto" : "Qué repasar antes de responder";
+  const hasAid = !exam && !reveal && Boolean(s.guide || aidTopic);
+  const questionMore = !exam && !reveal ? `<details class="session-more question-more" id="question-more">
+      <summary aria-label="Más acciones de la pregunta"><span aria-hidden="true">⋯</span><span class="sr-only">Más acciones de la pregunta</span></summary>
+      <div class="session-more-list">
+        <span class="session-more-label" id="mark-label">Marcar${markCard?.doubt || markCard?.errata ? " · ✓" : ""}</span>
+        <div class="marking session-more-marking">
+          <button type="button" class="button quiet ${markCard?.doubt ? "marked" : ""}" id="doubt" aria-label="Marcar como duda" aria-pressed="${Boolean(markCard?.doubt)}">Duda</button>
+          <button type="button" class="button quiet ${markCard?.errata ? "marked" : ""}" id="report" aria-label="Marcar como errata" aria-pressed="${Boolean(markCard?.errata)}">Errata</button>
+        </div>
+        ${hasAid ? `<button type="button" class="button" id="repasar-question">${aidLabel}</button>` : ""}
+        ${questionPdfAction(aidQuestion, true)}
+        ${button("Saltar", "skip-question", "secondary")}
+      </div>
+    </details>` : "";
+  const examMore = exam ? `<details class="session-more exam-more" id="exam-more">
+      <summary>Más acciones</summary>
+      <div class="session-more-list">
+        ${answered ? button("Dejar en blanco", "clear") : ""}
+        ${!last ? button("Entregar", "submit-exam") : ""}
+        ${button("Salir sin entregar", "exit-exam", "quiet")}
+      </div>
+    </details>` : "";
+  const examPrimary = exam ? (last ? button("Entregar", "submit-exam", "primary") :
+    `<button type="button" class="button primary" id="next">Siguiente</button>`) : "";
   setQuestionMain("session", `
     ${position}
     ${s.questions.length > 1 ? `<progress class="session-track" aria-label="Preguntas respondidas"
@@ -2160,14 +2268,14 @@ function renderSession(focus = true, afterAnswer = false) {
       <summary>${inlineFigure ? "Figura del enunciado" : "Contexto"}</summary><div class="reading">${readingText(q.context)}</div></details>` : ""}
     <div class="session-grid ${s.compact ? "compact-session" : ""} ${!exam && s.mode !== "cases" ? "pr-session" : ""}">
       <article class="question-panel">
-        ${questionMeta(q, !exam)}
+        ${questionMeta(q, !exam && reveal)}
         ${reveal ? correctedQuestion(q, chosen) + questionCode(q) : `<h1 class="question-title">${questionPrompt(q.e)}</h1>
           ${questionCode(q, true)}
           ${hideChoices ? `<div class="recall-prompt"><p>Intenta decir la respuesta y su motivo.</p>
             ${button("Mostrar opciones", "show-choices", "primary")} <small><kbd>Espacio</kbd></small></div>`
             : `<div class="options">${questionOptions(q, chosen, false)}</div>`}`}
       </article>
-      ${!exam && !reveal && (s.guide || aidTopic) ? `<details class="study-aid"><summary>${s.guide ? "Cómo plantear el supuesto" : "Qué repasar antes de responder"}</summary>
+      ${!exam && !reveal && (s.guide || aidTopic) ? `<details class="study-aid" id="study-aid" hidden><summary>${s.guide ? "Cómo plantear el supuesto" : "Qué repasar antes de responder"}</summary>
         ${s.guide ? caseGuide(s.guide) : `<p>${esc(aidTopic.scope || aidTopic.title)}</p>`}
         ${glossaryDetails(definitions(q.e, aidTopic?.id || q.t), "study-terms", "Términos de la pregunta")}</details>` : ""}
       <aside class="insight" aria-label="${exam ? "Navegación del simulacro" : "Explicación"}" ${!exam && !reveal ? "hidden" : ""}>
@@ -2181,29 +2289,43 @@ function renderSession(focus = true, afterAnswer = false) {
     <div class="session-actions">
       <span class="muted session-hints">${hideChoices ? "<kbd>Espacio</kbd> opciones" : !exam && reveal ? "<kbd>Intro</kbd> avanzar" :
         `<kbd>1</kbd>–<kbd>${q.o.length}</kbd> opciones ${!exam ? "· <kbd>M</kbd> duda" : ""}`}</span>
-      ${exam && answered ? button("Dejar en blanco", "clear") : ""}
-      ${exam && s.index ? button("Anterior", "previous") : ""}
-      ${exam ? button("Entregar", "submit-exam") : ""}
-      ${exam ? button("Salir sin entregar", "exit-exam", "quiet") : s.mode === "cases" ? button("Salir del supuesto", "exit-case", "quiet") : ""}
+      ${!exam && s.mode !== "cases" && !s.continuous ? `<button type="button" class="session-exit" id="exit-session">Salir</button>` : ""}
+      ${examMore}${exam && s.index ? button("Anterior", "previous") : ""}${examPrimary}
+      ${!exam && s.mode === "cases" ? button("Salir del supuesto", "exit-case", "quiet") : ""}
       ${s.continuous ? button("Cerrar práctica", "end-practice") : ""}
       ${caseContextAction(s, q)}
-      ${!exam && !reveal ? button("Saltar", "skip-question", "secondary") : ""}
+      ${questionMore}
       ${s.mode === "study" && !s.newOnly && !s.correctionReplay && reveal && q.t && q.x ?
         button("Pregunta similar", "variant-next", "quiet") : ""}
-      ${!exam ? questionPdfAction(aidQuestion, !reveal) : ""}
-      ${(!exam && reveal || exam && !last) ? `<button type="button" class="button primary" id="next">${last && !s.continuous ? "Terminar" : "Siguiente"}</button>` : ""}
+      ${!exam && reveal ? questionPdfAction(aidQuestion, false) : ""}
+      ${!exam && reveal ? `<button type="button" class="button primary" id="next">${last && !s.continuous ? "Terminar" : "Siguiente"}</button>` : ""}
     </div>`, focus);
   bindCaseContext(s, q);
   if (exam) {
     const seconds = Math.max(0, Math.ceil((s.deadline - Date.now()) / 1000));
     get("clock").textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-    get("submit-exam").onclick = () => {
+    const submitExam = () => {
       const blank = s.questions.length - Object.keys(s.answers).length;
       if (!blank || confirm(`Quedan ${blank} preguntas en blanco. ¿Entregar el simulacro?`)) finishSession();
     };
+    if (get("submit-exam")) get("submit-exam").onclick = submitExam;
+    if (get("submit-exam-sheet")) get("submit-exam-sheet").onclick = submitExam;
     get("exit-exam").onclick = () => leaveExam("home");
     main.querySelectorAll("[data-index]").forEach(btn => { btn.onclick = () => move(Number(btn.dataset.index)); });
+    const sheet = get("exam-sheet");
+    if (sheet) sheet.ontoggle = () => { s.sheetOpen = sheet.open; };
   } else {
+    if (get("exit-session")) get("exit-session").onclick = exitSession;
+    if (get("repasar-question")) get("repasar-question").onclick = () => {
+      const aid = get("study-aid");
+      const menu = get("question-more");
+      if (menu) menu.open = false;
+      if (!aid) return;
+      aid.hidden = false;
+      aid.open = true;
+      aid.scrollIntoView({ block: "nearest" });
+      aid.querySelector("summary")?.focus({ preventScroll: true });
+    };
     bindMarkers(q);
     if (reveal) {
       attachTheory(q);
@@ -2264,12 +2386,14 @@ function renderSession(focus = true, afterAnswer = false) {
 }
 
 function examNavigation(s, answeredCount) {
-  return `<h2>Hoja de respuestas</h2>
-    <p class="muted">${answeredCount} respondidas · ${s.questions.length - answeredCount} en blanco</p>
+  return `<details class="exam-sheet" id="exam-sheet" ${s.sheetOpen ? "open" : ""}>
+    <summary>Hoja de respuestas · ${answeredCount} respondidas · ${s.questions.length - answeredCount} en blanco</summary>
     <div class="number-grid" aria-label="Ir a la pregunta">
       ${s.questions.map((_, i) => `<button type="button" data-index="${i}" aria-label="Pregunta ${i + 1}${Number.isInteger(s.answers[i]) ? ", respondida" : ", en blanco"}"
         data-answered="${Number.isInteger(s.answers[i])}" ${i === s.index ? 'aria-current="true"' : ""}>${i + 1}</button>`).join("")}
-    </div>`;
+    </div>
+    <div class="exam-sheet-actions">${button("Entregar simulacro", "submit-exam-sheet", "primary")}</div>
+  </details>`;
 }
 
 async function choose(choice) {
@@ -2392,46 +2516,51 @@ async function finishSession() {
 }
 
 function showResult() {
+  setSesion(null);
   const { title, summary: r, mode } = result;
   const exam = mode === "exam";
   const answered = r.correct + r.wrong;
   const missed = result.questions.filter((q, i) => gradable(q) && Number.isInteger(result.answers[i]) && result.answers[i] !== q.c);
+  const blanks = result.questions.map((q, i) => gradable(q) && !Number.isInteger(result.answers[i]) ? i : -1).filter(i => i >= 0);
   const assisted = Object.keys(result.consulted ?? {}).filter(i => Number.isInteger(result.answers[i])).length;
   const more = result.topicPractice;
+  const primary = missed.length ? button(`Repasar fallos (${missed.length})`, "first-miss", "primary")
+    : blanks.length ? button(`Revisar omitidas (${blanks.length})`, "first-blank", "primary")
+    : more ? button("Siguiente tanda nueva", "more-topic", "primary")
+    : mode === "cases" ? button("Volver a supuestos", "more-cases", "primary")
+    : button("Volver al inicio", "home-result", "primary");
+  const secondary = [
+    missed.length ? button(`Rehacer falladas (${missed.length})`, "retry-result") : "",
+    mode === "cases" && missed.length ? button("Volver a supuestos", "more-cases") : "",
+    more && missed.length ? button("Siguiente tanda nueva", "more-topic") : "",
+    button("Revisar preguntas", "review-result"),
+    missed.length || blanks.length || more || mode === "cases" ? button("Volver al inicio", "home-result") : "",
+  ].filter(Boolean).slice(0, 2);
   setMain("results", heading(exam ? "Resultado del simulacro" : "Sesión terminada", esc(title)) + `
     <section class="panel result-panel ${mode === "study" || mode === "review" ? "pr-result" : ""}">
       ${metrics([["Aciertos", r.correct], ["Fallos", r.wrong], ["En blanco", r.blank]])}
       ${answered ? `<p class="result-rate"><strong>${score.format(100 * r.correct / answered)} %</strong> de aciertos entre las respondidas</p>` : ""}
+      ${!missed.length && blanks.length ? `<p>Sin fallos. Dejaste ${blanks.length} ${blanks.length === 1 ? "pregunta" : "preguntas"} en blanco.</p>` : ""}
+      ${!missed.length && !blanks.length && answered ? `<p>Sin fallos: tanda completa.</p>` : ""}
       ${assisted ? `<p>${assisted} con consulta de apuntes. Volverán en Repaso.</p>` : ""}
       ${result.completed ? `<p>Resumen de esta vuelta. En las vueltas anteriores respondiste ${number.format(result.completed)} preguntas.</p>` : ""}
       ${exam ? `<p><strong>${score.format(r.score)} puntos netos</strong> de ${r.correct + r.wrong + r.blank} · ${r.denom ? `−1/${r.denom} por fallo` : "sin penalización por fallo"}.</p>` : ""}
-      ${missed.length ? `<div class="result-next"><h2>Practica lo que fallaste</h2>
-        <div class="actions">${missed.some(q => q.t) ? button("Practicar preguntas afines", "variant-result", "primary") : ""}
-          ${button("Rehacer falladas", "retry-result")}${button("Ver el primer fallo", "first-miss")}</div></div>` : ""}
-      <div class="actions">${more ? button("Siguiente tanda nueva", "more-topic", "primary") : ""}
-        ${mode === "cases" ? button("Volver a supuestos", "more-cases", "primary") : ""}
-        ${button("Revisar preguntas", "review-result", missed.length || more ? "" : "primary")}${button("Volver al inicio", "home-result")}</div>
+      <div class="actions">${primary}${secondary.join("")}</div>
     </section>`);
-  get("review-result").onclick = () => resultQuestion(0);
-  get("home-result").onclick = () => go("home");
-  if (more) get("more-topic").onclick = () => startTopicPractice(pdfTopicFor(more.id), false, more.size || 15);
-  if (mode === "cases") get("more-cases").onclick = () => go(result.caseReturn || "cases");
+  if (get("review-result")) get("review-result").onclick = () => resultQuestion(0);
+  if (get("home-result")) get("home-result").onclick = () => go("home");
+  if (more && get("more-topic")) get("more-topic").onclick = () => startTopicPractice(pdfTopicFor(more.id), false, more.size || 15);
+  if (mode === "cases" && get("more-cases")) get("more-cases").onclick = () => go(result.caseReturn || "cases");
   if (get("first-miss")) get("first-miss").onclick = () => resultQuestion(result.questions.indexOf(missed[0]));
+  if (get("first-blank")) get("first-blank").onclick = () => resultQuestion(blanks[0]);
   if (get("retry-result")) get("retry-result").onclick = () => {
     const { context, guide, compact } = result;
     loadSession("study", async () => ({ title: "Volver a intentar las falladas", rows: missed, context, guide, compact, correctionReplay: true }));
   };
-  if (get("variant-result")) get("variant-result").onclick = () => {
-    const { questions: used, compact } = result;
-    loadSession("study", async () => ({
-      title: "Preguntas afines",
-      rows: variants(await questions(), missed, used),
-      compact,
-    }));
-  };
 }
 
 function resultQuestion(index) {
+  setSesion(result.mode === "exam" ? "examen" : "practica");
   const q = result.questions[index];
   const choice = result.answers[index];
   clearQuestionPdf(result);
@@ -2815,6 +2944,15 @@ async function init() {
   masSheet?.addEventListener("click", event => {
     if (event.target.closest("[data-mas-close]")) closeMasSheet(true);
   });
+  masSheet?.addEventListener("keydown", event => {
+    if (event.key !== "Tab" || masSheet.hidden) return;
+    const focusables = [...masSheet.querySelectorAll("a[href], button, input, select, [tabindex]")]
+      .filter(el => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length);
+    if (!focusables.length) return;
+    const first = focusables[0], last = focusables[focusables.length - 1];
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+  });
   document.addEventListener("keydown", event => {
     if (event.key === "Escape" && masSheet && !masSheet.hidden) closeMasSheet(true);
   });
@@ -2842,7 +2980,7 @@ async function init() {
   });
   if (enableDownloads()) downloadCommand("packs-list").then(data => {
     updateDownloads(data);
-    if (activeView === "home" && get("quick")) home();
+    if (activeView === "home") home();
   }).catch(() => {});
   if (location.hostname === "127.0.0.1" && location.pathname === "/app/estudio.html") get("legacy-link").hidden = false;
   session = await progress.activeExam();

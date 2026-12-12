@@ -1,8 +1,8 @@
 import re
 
 from recorrido_estudio import _con_html_lectura
-from tex_a_html import (aplicar_html, html_desde_texto, inline_html,
-                        parse_blocks, tema_a_html_por_apartado)
+from tex_a_html import (aplicar_html, despartir, html_desde_texto, inline_html,
+                        parse_blocks, tema_a_html_por_apartado, vocabulario_despartir)
 
 
 def blocks(tex):
@@ -38,6 +38,7 @@ def test_opoidea_is_clave_and_opopregunta_is_examen_with_answer():
     assert 'data-box="clave"><h3>Idea clave</h3><p>La idea <em>clave</em>.</p>' in html
     assert 'data-box="examen"><h3>Intenta responder</h3>' in html
     assert "<p>¿Quién declara?</p>" in html
+    assert '<details class="gt-revelar"><summary>Mostrar respuesta</summary>' in html
     assert "<p><strong>Respuesta:</strong> El Congreso.</p>" in html
 
 
@@ -309,3 +310,44 @@ def test_html_desde_texto_escapes_and_joins():
     assert html_desde_texto({"text": [" a  b ", "", "<x>"]}) == \
         "<p>a b</p><p>&lt;x&gt;</p>"
     assert not re.search(r"<script|href=|src=", blocks("\\href{https://x}{y} <script>"))
+
+
+def test_despartir_une_particiones_del_pdf():
+    assert despartir("su ejerci- cio y la pre- gunta") == "su ejercicio y la pregunta"
+    assert despartir("del capí‐ tulo segundo") == "del capítulo segundo"
+    assert despartir("la Admi- nistración y la Co- ruña") == "la Administración y la Coruña"
+
+
+def test_despartir_respeta_guiones_legitimos():
+    assert despartir("actitudes anti- y aquello") == "actitudes anti- y aquello"
+    assert despartir("perteneciente a la UE- serán reconocidos") == \
+        "perteneciente a la UE- serán reconocidos"
+    texto = "las posiciones anti- y pro- aborto"
+    assert despartir(texto, vocabulario_despartir([texto])) == "las posiciones anti- y pro-aborto"
+
+
+def test_despartir_conserva_el_compuesto_asentado_en_el_texto():
+    vocabulario = vocabulario_despartir(
+        ["La relación instancia-fila y la clase entidad-tabla del modelo."])
+    assert despartir("la entidad- tabla citada", vocabulario) == "la entidad-tabla citada"
+    assert despartir("no con- firma el documento",
+                     vocabulario_despartir(["con el texto y la firma digital"])) == \
+        "no confirma el documento"
+
+
+def test_html_desde_texto_no_fusiona_ante_conjuncion_de_una_letra():
+    value = html_desde_texto({"text": ["posiciones anti-", "y pro- aborto vigente."]})
+    assert "antiy" not in value and "posiciones anti-</p>" in value
+
+
+def test_como_preguntan_con_dos_puntos_fuera_de_llaves():
+    html = blocks("\\textbf{Cómo preguntan}: Ubica así los servidores.\n")
+    assert html == ('<section class="box" data-box="examen"><h3>Cómo preguntan</h3>'
+                    "<p>Ubica así los servidores.</p></section>")
+
+
+def test_matiz_con_dos_puntos_fuera_y_titulo_solo_fusiona_el_parrafo():
+    html = blocks("\\textbf{Matiz de examen}:\\par\nEl cuerpo del matiz.\n")
+    assert ('data-box="examen"><h3>Matiz de examen</h3>'
+            "<p>El cuerpo del matiz.</p></section>") in html
+    assert "<p>:</p>" not in html

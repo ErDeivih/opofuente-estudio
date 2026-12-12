@@ -1275,6 +1275,17 @@ def main():
             target["minutes"] = meta["minutes"]
         if meta["denom"] is not None:
             target["denom"] = meta["denom"]
+    for exam in exams:
+        if exam.get("keyStatus"):
+            continue
+        rows_of_exam = [q for rows in questions.values() for q in rows if q.get("exam") == exam["id"]]
+        # Sin registro cotejado (los web:* de solucionario descargado): la
+        # clave no está verificada («propuesta»); el origen es el que
+        # acreditan las preguntas (plantilla oficial si todas lo son).
+        exam["keyStatus"] = "propuesta"
+        exam["keyOrigin"] = ("tribunal" if rows_of_exam
+                             and all(q.get("keyState") == "oficial_sin_etiqueta" for q in rows_of_exam)
+                             else "propuesta")
     directory = {
         "schema": 1, "blocks": blocks, "counts": counts, "exams": exams,
         "convocatorias": load(D / "estudio-convocatorias.json"),

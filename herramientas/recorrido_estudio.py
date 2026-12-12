@@ -6,6 +6,8 @@ from math import log
 import re
 import unicodedata
 
+from tex_a_html import despartir, vocabulario_despartir
+
 
 INTRO = {"esquema y claves", "resumen esencial", "desarrollo del tema", "indice"}
 STOP = re.compile(r"^(?:autoevaluacion|desarrollo completo|desarrollo:|test de practica|preguntas (?:del banco|del tema)|soluciones explicadas|prioridades de repaso)")
@@ -55,7 +57,12 @@ def brief(value, limit=400):
 
 
 def anchor_id(title, seen):
-    stem = sha256(heading(title).encode()).hexdigest()[:12]
+    cabeza = heading(title)
+    # cyl-e14 corrigió «sofware» por «software»: se conserva el id publicado
+    # (y los de sus continuaciones) para no huérfanar el progreso guardado.
+    if cabeza.startswith("resumen: administracion del sistema operativo y software de base"):
+        cabeza = cabeza.replace("software", "sofware", 1)
+    stem = sha256(cabeza.encode()).hexdigest()[:12]
     seen[stem] += 1
     return stem if seen[stem] == 1 else f"{stem}-{seen[stem]}"
 
@@ -183,15 +190,28 @@ def read_sections(biblioteca, topic, reading_pages):
             for lines in section["text"]:
                 if len(lines) == 1 and heading(lines[0]) == heading(section["title"]):
                     continue
-                value = re.sub(r"(?<=\w)-\s+(?=[a-záéíóúñ])", "", " ".join(lines))
+                value = " ".join(lines)
                 if value:
                     paragraphs.append(value)
             section["text"] = paragraphs
+            section["essential"].extend(box_candidates[i])
+        # Las cajas se extraen del PDF con get_text y traen la partición
+        # de fin de línea («ejer- cicio»); se desparten con el vocabulario
+        # genuino de todo el tema, igual que los párrafos.
+        vocabulario = vocabulario_despartir(
+            [section["title"] for section in sections]
+            + [text for section in sections for text in section["text"]]
+            + [box["text"] for boxes in box_candidates.values() for box in boxes])
+        for section in sections:
+            section["text"] = [despartir(text, vocabulario) for text in section["text"]]
             seen_boxes = set()
-            for box in box_candidates[i]:
+            unique_boxes = []
+            for box in section["essential"]:
+                box["text"] = despartir(box["text"], vocabulario)
                 if box["text"] not in seen_boxes:
-                    section["essential"].append(box)
+                    unique_boxes.append(box)
                     seen_boxes.add(box["text"])
+            section["essential"] = unique_boxes
         # Los apartados «Mapas mentales» casi vacíos (el mapa es una imagen)
         # se funden en el anterior: no cuentan como lectura ni rompen el avance.
         kept = []
@@ -260,12 +280,12 @@ def foreign_groups(entries, *, min_size=8, max_mean_own=2.5, min_mean_diff=3.0):
     return foreign
 
 
-def section_match(question, sections, index=None, *, topic_id=None, related=False):
+def _section_match_tier(question, sections, index=None, *, topic_id=None, related=False):
     explicit = heading(question.get("pdfSection") or "")
     if explicit and not related:
         matches = [s for s in sections if explicit in (heading(s["title"]), heading(s.get("source", {}).get("heading", "")))]
         if len(matches) == 1:
-            return matches[0]["id"]
+            return matches[0]["id"], "explícita", 999
     stem = f" {phrase(question['e'])} "
     choice = f" {phrase(question['o'][question['c']])} "
     stem_words, choice_words = words(stem), words(choice)
@@ -294,9 +314,9 @@ def section_match(question, sections, index=None, *, topic_id=None, related=Fals
     matched.sort(reverse=True)
     if (matched and matched[0][0] >= (25 if related else 14)
             and (len(matched) == 1 or matched[0][0] - matched[1][0] >= 3)):
-        return matched[0][1]
+        return matched[0][1], "título", matched[0][0]
     if not index:
-        return None
+        return None, None, 0
     vocabulary, weights = index
     hint = question.get("pdfHint") or {}
     distinct = {word for word in stem_words if weights.get(word, 0) > 1.4}
@@ -319,8 +339,12 @@ def section_match(question, sections, index=None, *, topic_id=None, related=Fals
     scored.sort(reverse=True)
     if (scored and scored[0][0] >= (4.8 if related else 3.2)
             and (len(scored) == 1 or scored[0][0] >= scored[1][0] * (1.32 if related else 1.22))):
-        return scored[0][1]
-    return None
+        return scored[0][1], "vocabulario", scored[0][0]
+    return None, None, 0
+
+
+def section_match(question, sections, index=None, *, topic_id=None, related=False):
+    return _section_match_tier(question, sections, index, topic_id=topic_id, related=related)[0]
 
 
 def eligible(q):
@@ -399,12 +423,24 @@ def route_data(topic, sections, test, practical, cards, theory, related=(), edit
     practical_sections = defaultdict(list)
     by_section = {}
     index = section_index(sections)
+    vocabulario = vocabulario_despartir(
+        [section["title"] for section in sections]
+        + [text for section in sections for text in section["text"]]
+        + [item.get("text", "") for section in sections for item in section["essential"]]
+        + [re.sub(r"<[^>]+>", " ", section.get("html") or "") for section in sections])
+    # Anclas de alta confianza para pdfSection: la explícita y la de
+    # evidencia literal en el enunciado (título íntegro o término de la
+    # sección en el stem, puntaje >= 76). El resto (palabras del título,
+    # vocabulario, relleno y temas afines) queda solo para el control guiado.
+    primarias = {}
     for rows, bank in ((test, candidates), (practical, practical_sections)):
         for q in rows:
-            key = section_match(q, sections, index, topic_id=topic["id"])
+            key, nivel, puntaje = _section_match_tier(q, sections, index, topic_id=topic["id"])
             if key is not None:
                 by_section[q["id"]] = key
                 bank[key].append(q)
+                if nivel == "explícita" or puntaje >= 76:
+                    primarias[q["id"]] = key
     transferred = []
     # Solo complementa apartados con escasez y equivalencia en el mapa editorial.
     if related:
@@ -454,6 +490,14 @@ def route_data(topic, sections, test, practical, cards, theory, related=(), edit
 
     for section in sections:
         sid = section["id"]
+        seen_essential = set()
+        kept_essential = []
+        for item in section["essential"]:
+            item["text"] = despartir(item.get("text", ""), vocabulario)
+            if item["text"] not in seen_essential:
+                kept_essential.append(item)
+                seen_essential.add(item["text"])
+        section["essential"] = kept_essential
         rows = sorted(candidates[sid], key=preferred)
         section["questionIds"] = [q["id"] for q in rows]
         if not rows:
@@ -467,12 +511,13 @@ def route_data(topic, sections, test, practical, cards, theory, related=(), edit
                 note = theory.get(q.get("theory"), {})
                 if q.get("theory") == topic["studyTopic"]:
                     note = {}
-                text = brief(note.get("summary") or q["x"], 330)
+                text = despartir(brief(note.get("summary") or q["x"], 330), vocabulario)
                 if text and all(text != item["text"] for item in section["essential"]):
                     section["essential"].append({"type": "Clave de una pregunta", "text": text})
         if not section["essential"]:
             paragraphs = sorted(section["text"], key=lambda text: not (85 <= len(text) <= 360))
-            section["essential"] = [{"type": "En la lectura", "text": brief(paragraphs[0], 350)}]
+            section["essential"] = [{"type": "En la lectura",
+                                     "text": despartir(brief(paragraphs[0], 350), vocabulario)}]
         section["essential"] = section["essential"][:4]
         for field in ("source", "level", "terms", "lastPage"):
             section.pop(field, None)
@@ -489,7 +534,7 @@ def route_data(topic, sections, test, practical, cards, theory, related=(), edit
 
     essential = []
     if summary := (topic.get("review") or {}).get("summary"):
-        essential.append({"type": "Idea", "text": summary})
+        essential.append({"type": "Idea", "text": despartir(summary, vocabulario)})
     for section in sorted(sections, key=lambda s: -sum(bool(q.get("exam")) for q in candidates[s["id"]])):
         item = section["essential"][0]
         if item["text"] not in {entry["text"] for entry in essential}:
@@ -497,8 +542,30 @@ def route_data(topic, sections, test, practical, cards, theory, related=(), edit
         if len(essential) >= 5:
             break
     return {"sections": sections, "essential": essential, "cards": cards, "questionSections": by_section,
+            "primarySections": primarias,
             "examples": examples([*test, *practical, *transferred], editorial_exams, set(by_section)), "practical": practical,
             "relatedQuestions": transferred}
+
+
+def pdf_section_headings(route, topic):
+    """Heading exacto del catálogo para las secciones con ancla de alta confianza.
+
+    Solo cuando el título de la sección coincide de forma única (normalizado)
+    con un heading del tema: ante la duda no se rellena y la pregunta cae
+    al inicio del tema.
+    """
+    candidatos = {}
+    for section in topic.get("sections") or []:
+        candidatos.setdefault(heading(section.get("heading") or ""), []).append(section.get("heading") or "")
+    primarias = set((route.get("primarySections") or {}).values())
+    resultado = {}
+    for section in route.get("sections") or []:
+        if section["id"] not in primarias:
+            continue
+        opciones = [text for text in candidatos.get(heading(section.get("title") or ""), []) if text]
+        if len(opciones) == 1:
+            resultado[section["id"]] = opciones[0]
+    return resultado
 
 
 def _con_html_lectura(biblioteca, topic, sections):

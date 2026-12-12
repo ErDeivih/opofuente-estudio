@@ -1,4 +1,4 @@
-const SHELL_CACHE = "opofuente-estudio-shell-v8";
+const SHELL_CACHE = "opofuente-estudio-shell-v9";
 const CONTENT_CACHE = "opofuente-descargas-v1";
 const RECORD_CACHE = "opofuente-descargas-indice-v1";
 const LEGACY_CACHE = "opofuente-estudio-v1";
@@ -20,8 +20,16 @@ self.addEventListener("install", event => {
     .then(() => self.skipWaiting()));
 });
 
+const CURRENT_CACHES = [SHELL_CACHE, CONTENT_CACHE, RECORD_CACHE];
+
 self.addEventListener("activate", event => {
-  event.waitUntil(caches.delete("opofuente-estudio-shell-v2").then(() => self.clients.claim()));
+  event.waitUntil((async () => {
+    const names = await caches.keys();
+    await Promise.all(names
+      .filter(name => name.startsWith("opofuente-") && !CURRENT_CACHES.includes(name) && name !== LEGACY_CACHE)
+      .map(name => caches.delete(name)));
+    await self.clients.claim();
+  })());
 });
 
 async function core(request) {

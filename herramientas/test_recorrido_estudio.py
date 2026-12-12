@@ -4,7 +4,8 @@ import json
 import pymupdf
 
 import publicar_estudio
-from recorrido_estudio import anchor_id, eligible, foreign_groups, normalize_title, read_sections, review_cards, route_data, section_match
+from recorrido_estudio import (anchor_id, eligible, foreign_groups, normalize_title, pdf_section_headings,
+                               read_sections, review_cards, route_data, section_match)
 
 
 def question(qid, **extra):
@@ -105,6 +106,23 @@ def test_title_without_accent_is_normalized_without_changing_anchor():
     assert anchor_id("Titulo V – Del Gobierno", Counter()) == anchor_id("Título V – Del Gobierno", Counter())
 
 
+def test_cyl_e14_software_keeps_published_anchor():
+    nuevo = "Resumen: administracion del sistema operativo y software de base"
+    viejo = "Resumen: administracion del sistema operativo y sofware de base"
+    assert anchor_id(nuevo, Counter()) == anchor_id(viejo, Counter()) == "602d4ab64b76"
+    assert (anchor_id(f"{nuevo} · continuación 2", Counter())
+            == anchor_id(f"{viejo} · continuación 2", Counter()))
+
+
+def test_pdf_section_headings_only_primary_unique():
+    route = {"sections": [{"id": "a", "title": "1.2 Certificados digitales"},
+                          {"id": "b", "title": "Claves"},
+                          {"id": "c", "title": "Duplicado"}],
+             "primarySections": {"q1": "a", "q2": "b"}}
+    topic = {"sections": [{"heading": "Certificados digitales"}, {"heading": "Claves"}, {"heading": "2. Claves"}]}
+    assert pdf_section_headings(route, topic) == {"a": "Certificados digitales"}
+
+
 def test_foreign_groups_flags_only_systematic_mislabels():
     entries = ([("ajeno", "b1-t03", f"a{i}", 1.8, 6.2) for i in range(8)]
                + [("legitimo", "b3-t05", f"l{i}", 6.6, 11.1) for i in range(8)]
@@ -123,8 +141,22 @@ def test_second_chance_links_affine_questions_and_marks_empty_sections():
     route = route_data({"id": "b1", "studyTopic": "b1"}, [escaso, principal, vacio], bank, [], [], {})
     assert "afine" in escaso["questionIds"]
     assert route["questionSections"]["afine"] == "escaso"
+    assert route["primarySections"] == {"anchor": "principal"}
     assert principal["questionIds"] == ["anchor"] and "sinControl" not in principal
     assert vacio["questionIds"] == [] and vacio["sinControl"] is True
+
+
+def test_vocab_anchor_stays_out_of_primary_sections():
+    filler = " ".join(f"relleno{i}" for i in range(10))
+    escaso = section("escaso", "Apartado escaso",
+                     text=[f"ballena telescopio {filler}", f"ballena telescopio {filler}"])
+    principal = section("principal", "Principal", text=["Texto principal del tema."])
+    bank = [question("afine", e="¿Qué hacen la ballena y el telescopio en el ejemplo?"),
+            question("titular", e="Apartado escaso: ¿qué hacen la ballena y el telescopio?")]
+    route = route_data({"id": "b1", "studyTopic": "b1"}, [escaso, principal], bank, [], [], {})
+    assert route["questionSections"]["afine"] == "escaso"
+    assert "afine" not in route["primarySections"]
+    assert route["primarySections"]["titular"] == "escaso"
 
 
 def test_topic_examples_prefer_anchored_officials():
@@ -143,6 +175,28 @@ def test_route_data_preserves_html_and_drops_internal_fields():
     assert route["sections"][0]["html"] == cert["html"]
     for field in ("source", "level", "terms", "lastPage"):
         assert field not in cert
+
+
+def test_pdf_box_text_is_dehyphenated(tmp_path):
+    file = tmp_path / "topic.pdf"
+    with pymupdf.open() as pdf:
+        page = pdf.new_page()
+        page.insert_text((60, 110), "Tema de prueba")
+        page.draw_rect((55, 134, 530, 163), width=0, fill=(.929, .957, .982), overlay=False)
+        page.insert_text((60, 150), "La ley regula su ejerci- cio esencial.")
+        page.insert_text((60, 430), "Segundo apartado")
+        page.insert_text((60, 460), "Texto que corresponde al segundo apartado.")
+        pdf.set_toc([[1, "Primera parte", 1, 100], [1, "Segundo apartado", 1, 420]])
+        pdf.save(file)
+    first, _ = read_sections(tmp_path, {"pdf": file.name, "quickPage": 1}, [1])
+    assert first["essential"] == [{"type": "Idea", "text": "La ley regula su ejercicio esencial."}]
+
+
+def test_route_data_dehyphenates_fallback_essential():
+    cert = section("cert", "Certificados",
+                   text=["La ley regula su ejerci- cio esencial en todo el asunto."])
+    route_data({"id": "b1", "studyTopic": "b1"}, [cert], [], [], [], {})
+    assert cert["essential"][0]["text"] == "La ley regula su ejercicio esencial en todo el asunto."
 
 
 def test_empty_mapas_section_is_merged_and_title_gets_accent(tmp_path):
