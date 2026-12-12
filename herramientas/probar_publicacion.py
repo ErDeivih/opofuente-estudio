@@ -499,7 +499,7 @@ for exam_id, expected, options_expected in (("cyl-soporte-2025-promo-ej1", 60, 3
                                           ("vit-te9-2022", 50, 4),
                                           ("diputacion-leon-tai-2026-ej1", 50, 4),
                                           ("xunta-c1-2009-promo", 58, 4),
-                                          ("diputacion-guadalajara-tai-2024", 48, 4),
+                                          ("diputacion-guadalajara-tai-2024", 47, 4),  # sin la 28, retirada por el tercer voto
                                           ("aragon-ejecutivos-informatica-2018-ej1", 63, 4),
                                           ("cyl-soporte-2007-solucionario", 14, 4),
                                           ("cyl-soporte-2009-solucionario", 14, 4),
