@@ -1,4 +1,4 @@
-const SHELL_CACHE = "opofuente-estudio-shell-v9";
+const SHELL_CACHE = "opofuente-estudio-shell-v10";
 const CONTENT_CACHE = "opofuente-descargas-v1";
 const RECORD_CACHE = "opofuente-descargas-indice-v1";
 const LEGACY_CACHE = "opofuente-estudio-v1";

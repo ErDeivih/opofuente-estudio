@@ -89,6 +89,15 @@
 .of .soft { background: var(--of-soft); color: var(--of-brand); }
 .of .link { color: var(--of-brand); background: none; padding: 6px 0; }
 .of .lime { background: var(--of-lime); color: var(--of-onlime); }
+/* Raíz P1 de U6-H: «.of :is(button, …) { color: inherit }» (0,1,1) gana a
+   «.primary { color: white }» de estudio.css (0,1,0). Todo .button.primary
+   sin una regla acotada de mayor especificidad (la hoja del simulacro y el
+   resultado de examen, sin .pr-result/.of-extras) heredaba --of-ink sobre
+   el fondo --brand heredado: 1,71:1 en claro y enmascarado en oscuro, donde
+   la tinta es casi blanca. Par heredado explícito aquí; las vistas acotadas
+   (.of-extras, .pr-*, sesión) conservan su par de tokens por especificidad
+   y el oscuro no cambia (blanco sobre --brand, como hasta ahora). */
+.of .button.primary { background: var(--brand); color: #fff; }
 /* Salida local de sesión (U4): clase común para el botón «Salir»/«Atrás» que
    pintan B y C dentro de sus vistas; el marco global no está disponible ahí. */
 .of .session-exit { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 10px 18px; font: 650 1rem/1.3 var(--of-ui); border: 0; border-radius: var(--of-r); background: var(--of-soft); color: var(--of-brand); }
@@ -116,6 +125,10 @@
 .of .navitem[aria-current] { color: var(--of-brand); background: var(--of-soft); font-weight: 750; }
 .of .feature { background: var(--of-forest); color: #fff; border-radius: 24px; position: relative; overflow: hidden; padding: 28px; }
 .of .feature .eyebrow, .of .feature .icon-accent { color: var(--of-lime); }
+/* U6-H P1: «.link» tiñe con --of-brand, que en claro es verde oscuro sobre
+   esta tarjeta oscura (1,61:1 en «Índice del tema» de Inicio). En oscuro el
+   --of-brand claro lo enmascaraba. Dentro de .feature, lima en ambos temas. */
+.of .feature .link { color: var(--of-lime); }
 .of .feature .sub { color: #c6e1d6; }
 .of .feature h2 { font-size: clamp(1.65rem, 4vw, 2rem); line-height: 1.2; }
 .of .feature progress { --bar: var(--of-lime); --of-track: #40675d; }

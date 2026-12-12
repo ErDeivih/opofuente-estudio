@@ -140,10 +140,10 @@ test("distracciones U5-F3: Repaso, pregunta ⋯, simulacro, Inicio, Temario y ma
   assert.match(shell, /\.topic-more > summary/);
 });
 
-test("U6-G1 SW: shell v9 y activate purga opofuente-* salvo vigentes y legacy", async () => {
+test("U6-G1 SW: shell v10 y activate purga opofuente-* salvo vigentes y legacy", async () => {
   const sw = await read("estudio-sw.mjs");
-  assert.match(sw, /opofuente-estudio-shell-v9/);
-  assert.doesNotMatch(sw, /opofuente-estudio-shell-v2/);
+  assert.match(sw, /opofuente-estudio-shell-v10/);
+  assert.doesNotMatch(sw, /opofuente-estudio-shell-v9"/);
   const handlers = {};
   const deleted = [];
   let claimed = false;
@@ -156,7 +156,7 @@ test("U6-G1 SW: shell v9 y activate purga opofuente-* salvo vigentes y legacy", 
   };
   globalThis.caches = {
     keys: async () => ["opofuente-estudio-shell-v2", "opofuente-estudio-shell-v8", "opofuente-estudio-shell-v9",
-      "opofuente-descargas-v1", "opofuente-descargas-indice-v1", "opofuente-estudio-v1", "otra-cache"],
+      "opofuente-estudio-shell-v10", "opofuente-descargas-v1", "opofuente-descargas-indice-v1", "opofuente-estudio-v1", "otra-cache"],
     delete: async name => { deleted.push(name); },
     open: async () => { throw Error("no usado en activate"); },
     match: async () => undefined,
@@ -167,7 +167,7 @@ test("U6-G1 SW: shell v9 y activate purga opofuente-* salvo vigentes y legacy", 
   handlers.activate({ waitUntil: promise => { waited = promise; } });
   await waited;
   assert.equal(claimed, true);
-  assert.deepEqual([...deleted].sort(), ["opofuente-estudio-shell-v2", "opofuente-estudio-shell-v8"]);
+  assert.deepEqual([...deleted].sort(), ["opofuente-estudio-shell-v2", "opofuente-estudio-shell-v8", "opofuente-estudio-shell-v9"]);
 });
 
 test("U6-G1 Más: inert al abrir, foco contenido y backdrop fuera del tabulador", async () => {
@@ -243,4 +243,22 @@ test("U6-G1 descargas: un registro fallido no se cachea y se reintenta", async (
     if (originalNavigator) Object.defineProperty(globalThis, "navigator", originalNavigator);
     else delete globalThis.navigator;
   }
+});
+
+test("U6-H contraste P1/P2: primario sin acotar, enlace en feature, Marcar cerrado y Detalle", async () => {
+  const [tokens, shell, mjs] = await Promise.all([
+    read("estudio-tokens.css"), read("estudio-shell.css"), read("estudio.mjs"),
+  ]);
+  // P1 raíz: el primario sin regla acotada (hoja/resultado de examen) no hereda
+  // la tinta sobre el fondo heredado; par --brand/blanco en ambos temas.
+  assert.match(tokens, /\.of \.button\.primary \{\s*background: var\(--brand\); color: #fff; \}/);
+  // P1 Inicio: el enlace secundario dentro de la tarjeta oscura va en lima.
+  assert.match(tokens, /\.of \.feature \.link \{ color: var\(--of-lime\); \}/);
+  // P2 fantasma: con «Marcar» cerrado, #doubt/#report no ocupan nada medible.
+  assert.match(shell, /\.mark-menu:not\(\[open\]\) > \.marking \{ display: none; \}/);
+  assert.match(mjs, /id="doubt" aria-label="Marcar como duda"/);
+  assert.match(mjs, /id="report" aria-label="Marcar como errata"/);
+  // P2 Detalle: sin datos de ningún tipo no se pinta; con datos, abierto.
+  assert.match(mjs, /const hasDetail = attempts > 0 \|\| assisted > 0 \|\| resolved > 0 \|\| rows\.length > 0 \|\| leidos > 0 \|\| controles > 0 \|\| fallos > 0;/);
+  assert.match(mjs, /<details class="panel" open>\s*<summary>Detalle<\/summary>/);
 });

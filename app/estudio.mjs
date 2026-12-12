@@ -1845,9 +1845,9 @@ async function progressView() {
       total + new Set((row.history ?? []).filter(h => h.kind === "checkpoint").map(h => h.section)).size, 0);
     const bloques = new Set(temas.map(t => t.id.split("-")[0]));
     const fallos = all.filter(c => progress.needsRetry(c) && (!bloques.size || bloques.has(c.block))).length;
-    const hasDetail = attempts > 0 || assisted > 0 || resolved > 0 || rows.length > 0;
+    const hasDetail = attempts > 0 || assisted > 0 || resolved > 0 || rows.length > 0 || leidos > 0 || controles > 0 || fallos > 0;
     const detalle = hasDetail ? `
-      <details class="panel">
+      <details class="panel" open>
         <summary>Detalle</summary>
         ${metrics([["Preguntas practicadas", number.format(all.filter(c => c.attempts).length)],
           ["Respuestas registradas", number.format(attempts)], ["Aciertos", attempts ? `${score.format(hits / attempts * 100)} %` : "—"]])}

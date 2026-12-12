@@ -159,6 +159,10 @@ body.of[data-sesion] .page { padding-bottom: calc(24px + env(safe-area-inset-bot
 }
 /* Duda/Errata tras responder (questionMeta): etiqueta visible y tamaño táctil. */
 .of .question-panel .marking button { min-width: 44px; min-height: 44px; }
+/* U6-H P2: con «Marcar» cerrado, el display:flex de .marking dejaba a
+   #doubt/#report con rect medible (44×143) pero sin píxeles ni visibilidad
+   real (fantasma). Cerrado no ocupa nada; abierto conserva su etiqueta. */
+.of .mark-menu:not([open]) > .marking { display: none; }
 .of .exam-sheet-actions { margin-top: var(--of-s3); }
 .of .exam-sheet-actions .button { min-height: 48px; padding: 10px 18px; border-radius: var(--of-r); }
 .of .topic-more { margin-top: var(--of-s2); }

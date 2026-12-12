@@ -324,7 +324,7 @@ Guardar en un Markdown propio el periodo de trabajo, corte del índice, alcance,
 
 **U3 (APK 1.5.1, versionCode 14).** Las vistas restantes usan ya el sistema de diseño en claro y oscuro: `app/estudio-practica.css` (Tests, pregunta/corrección, Repaso, resultados) y `app/estudio-extras.css` (Supuestos, Simulacros, Convocatorias, Qué estudiar, Mi progreso, Descargas, Temario y barra del visor). `tex_a_html.py` pulido (pie «Fuente», tablas con cabecera y desplazamiento, cajas «Ejemplo»/«Matiz de examen»). Caché del service worker `shell-v8`. Tema por defecto: claro (se puede elegir Automático u Oscuro en «Más»). Tras los vínculos, 16.611 de 16.612 preguntas de test tienen PDF del tema. Pruebas: 359 pytest + 17 node, `probar_publicacion` con `problems: []`.
 
-## Ronda 12-12-2026 (noche): U4–U6, contenido pendiente y consenso (APK 1.5.2, versionCode 15)
+## Ronda 12-12-2026 (noche): U4–U6, contenido pendiente y consenso (APK 1.5.3, versionCode 16)
 
 **Automatización.** Un aviso programado (16:30) retomó el trabajo cuando Astra volvió; Astra se quedó sin cuota otra vez tras su primera tarea (sin límite hasta las 21:30). Su voto de consenso se programó a las 21:35 (`scheduled-task:ba7513d3…`).
 
@@ -338,4 +338,4 @@ Guardar en un Markdown propio el periodo de trabajo, corte del índice, alcance,
 
 **Ideas futuras (no coincidentes o grandes).** CyL tiene 22 de 32 packs con <20 preguntas y 0 tarjetas de repaso (Spark 1): generar más con fuente primaria; carga de 30,9 MB de bancos al abrir Tests/Qué estudiar/Mi progreso (DeepSeek 1: usar `studyIndex`); `indice.json` con `no-cache` en cada arranque; aviso de copia de seguridad en Mi progreso; repaso de hoy con cola única; buscador y A−/A+ en la lectura; deduplicar «Con qué me quedo»; tema por defecto claro (decidido) frente a manifest/`theme-color` antiguos.
 
-**Estado.** 49 node + 370 pytest en verde, `probar_publicacion` con `problems: []`, ZIP y APK 1.5.2 compilados con host 192.168.1.128. **No instalada en la tablet** (adb sin dispositivos): ejecutar `adb -s 603044b1 install -r publicacion/opofuente-tablet.apk` y hacer la pasada física que piden Ember (2) y Spark (10): Atrás con Enfoque y control, siglas con el dedo, PDF desde corrección, simulacro con la hoja abierta, modo avión.
+**Estado.** 49 node + 370 pytest en verde, `probar_publicacion` con `problems: []`, ZIP y APK 1.5.3 compilados (1.5.3 corrige dos contrastes P1 en claro y retira botones fantasma; SHELL_CACHE v10) con host 192.168.1.128. **No instalada en la tablet** (adb sin dispositivos): ejecutar `adb -s 603044b1 install -r publicacion/opofuente-tablet.apk` y hacer la pasada física que piden Ember (2) y Spark (10): Atrás con Enfoque y control, siglas con el dedo, PDF desde corrección, simulacro con la hoja abierta, modo avión.
